@@ -19,5 +19,3 @@ xcuserdata/
 .env.*
 !.env.example
 
-# Website (kept out of the app repository)
-site/
