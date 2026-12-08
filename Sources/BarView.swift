@@ -5,6 +5,31 @@ import UniformTypeIdentifiers
 private let pastelClipType = "app.pastel.clip-id"
 private let ink = Color.primary
 
+/// The orange from the website: `--accent` (#c2410c) for text, `--accent-bright` (#f26b2a) for fills.
+enum Accent {
+    /// Readable orange for text and icons: deep in light mode, lifted in dark mode.
+    static let text = Color(nsColor: NSColor(name: "PastelAccentText") { appearance in
+        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            ? NSColor(srgbRed: 1.0, green: 0.56, blue: 0.33, alpha: 1)
+            : NSColor(srgbRed: 0.761, green: 0.255, blue: 0.047, alpha: 1)
+    })
+    static let bright = Color(red: 0.949, green: 0.420, blue: 0.165)
+    static let deep = Color(red: 0.761, green: 0.255, blue: 0.047)
+    /// Filled controls that carry white text.
+    static let fill = LinearGradient(colors: [Color(red: 0.925, green: 0.380, blue: 0.130), Color(red: 0.800, green: 0.290, blue: 0.060)],
+                                     startPoint: .top, endPoint: .bottom)
+}
+
+/// "pastel." with the orange full stop, as on the website.
+struct Wordmark: View {
+    var size: CGFloat = 17
+    var body: some View {
+        Text("pastel\(Text(".").foregroundStyle(Accent.bright))")
+            .font(.system(size: size, weight: .medium)).tracking(-size * 0.02)
+            .accessibilityLabel("Pastel")
+    }
+}
+
 extension GroupColor {
     var tint: Color {
         switch self {
@@ -29,6 +54,7 @@ struct BarView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var searchFocused: Bool
+    @FocusState private var selectFocused: Bool
     @State private var editorPresented = false
     @State private var editingGroup: ClipGroup?
     @State private var pendingClips: [Clip] = []
@@ -52,7 +78,7 @@ struct BarView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(nsColor: .windowBackgroundColor).opacity(colorScheme == .dark ? 0.82 : 0.93))
-        .tint(ink)
+        .tint(Accent.bright)
         .onChange(of: ui.query) { _, _ in ui.resetSelection(in: items) }
         .onChange(of: items.map(\.id)) { _, ids in
             ui.reconcileSelection(in: items)
@@ -74,12 +100,15 @@ struct BarView: View {
             Image(nsImage: NSApp.applicationIconImage)
                 .resizable().frame(width: 26, height: 26)
                 .accessibilityHidden(true)
-            Text("pastel").font(.system(size: 17, weight: .medium))
+            Wordmark(size: 17)
             Text("\(items.count) clip\(items.count == 1 ? "" : "s")")
                 .font(.system(size: 11, weight: .medium, design: .monospaced))
                 .foregroundStyle(.secondary)
             if settings.pauseCapture {
-                Label("Paused", systemImage: "pause.fill").font(.system(size: 11)).foregroundStyle(.secondary)
+                Label("Paused", systemImage: "pause.fill").font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(Accent.text)
+                    .padding(.horizontal, 8).frame(height: 22)
+                    .background(Accent.bright.opacity(0.12), in: Capsule())
             }
             Spacer(minLength: 12)
             Button {
@@ -94,10 +123,13 @@ struct BarView: View {
             } label: {
                 Label(multiSelecting ? "Done" : "Select", systemImage: multiSelecting ? "checkmark.circle.fill" : "checkmark.circle")
                     .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(multiSelecting ? Accent.text : Color.primary)
                     .padding(.horizontal, 10).frame(height: 31)
-                    .background(Color.primary.opacity(multiSelecting ? 0.08 : 0.035), in: RoundedRectangle(cornerRadius: 8))
+                    .background(multiSelecting ? Accent.bright.opacity(0.13) : Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 8))
+                    // Keyboard focus in orange rather than the system blue.
+                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(selectFocused ? Accent.bright.opacity(0.8) : .clear, lineWidth: 1.5))
             }
-            .buttonStyle(.plain).help("Select several clips to paste together. You can also ⌘-click or ⇧-click.")
+            .buttonStyle(.plain).focusEffectDisabled().focused($selectFocused).help("Select several clips to paste together. You can also ⌘-click or ⇧-click.")
             searchField
             Button(action: onClose) {
                 Image(systemName: "xmark").font(.system(size: 11, weight: .semibold))
@@ -126,14 +158,16 @@ struct BarView: View {
         }
         .padding(.horizontal, 11).frame(width: 260, height: 31)
         .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 9))
-        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(searchFocused ? ink.opacity(0.28) : Color.primary.opacity(0.055)))
+        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(searchFocused ? Accent.bright.opacity(0.7) : Color.primary.opacity(0.055)))
+        .shadow(color: searchFocused ? Accent.bright.opacity(0.28) : .clear, radius: 7)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: searchFocused)
     }
 
     private var navigation: some View {
         HStack(spacing: 16) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 5) {
-                    GroupTab(title: "History", symbol: "clock.arrow.circlepath", color: ink,
+                    GroupTab(title: "History", symbol: "clock.arrow.circlepath", color: Accent.text,
                              selected: ui.groupID == nil) { selectGroup(nil) }
                     ForEach(store.groups) { group in
                         GroupTab(title: group.name, symbol: "circle.fill", color: group.color.tint,
@@ -306,7 +340,7 @@ struct BarView: View {
                 Text(!ui.query.isEmpty ? "Try another search or choose a different type." : activeGroup != nil ? "Drag a clip onto this group, or right-click a clip to save it here." : "Copy text, a link, an image, or a file. It will be waiting here.")
                     .font(.system(size: 12.5)).foregroundStyle(.secondary)
                 if ui.filter != nil || !ui.query.isEmpty {
-                    Button("Reset filters") { ui.filter = nil; ui.query = "" }.buttonStyle(.plain).foregroundStyle(ink).padding(.top, 3)
+                    Button("Reset filters") { ui.filter = nil; ui.query = "" }.buttonStyle(.plain).foregroundStyle(Accent.text).padding(.top, 3)
                 }
             }
         }
@@ -332,10 +366,13 @@ struct BarView: View {
                 } label: {
                     HStack(spacing: 9) {
                         Text("Paste \(selectedClips.count) clip\(selectedClips.count == 1 ? "" : "s")")
-                        Text("↩").foregroundStyle(.secondary)
+                        Text("↩").opacity(0.75)
                     }
-                    .font(.system(size: 12, weight: .medium)).padding(.horizontal, 12).frame(height: 30)
-                    .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+                    .font(.system(size: 12, weight: .medium)).foregroundStyle(.white)
+                    .padding(.horizontal, 12).frame(height: 30)
+                    .background(Accent.fill, in: RoundedRectangle(cornerRadius: 8))
+                    .shadow(color: Accent.bright.opacity(selectedClips.isEmpty ? 0 : 0.35), radius: 8, y: 2)
+                    .opacity(selectedClips.isEmpty ? 0.45 : 1)
                 }.buttonStyle(.plain).disabled(selectedClips.isEmpty)
             } else {
                 KeyHint(keys: "↩", label: "Paste")
@@ -420,7 +457,7 @@ private struct GroupEditor: View {
                 Spacer()
                 Button("Cancel", action: onCancel).keyboardShortcut(.cancelAction)
                 Button(group == nil ? "Create Group" : "Save", action: save)
-                    .buttonStyle(.borderedProminent).tint(ink)
+                    .buttonStyle(.borderedProminent).tint(Accent.deep)
                     .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
@@ -465,7 +502,7 @@ private struct ClipCard: View {
             HStack(spacing: 6) {
                 if showsSelection {
                     Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                        .font(.system(size: 13)).foregroundStyle(selected ? .primary : .tertiary)
+                        .font(.system(size: 13)).foregroundStyle(selected ? Accent.bright : Color.secondary.opacity(0.6))
                 }
                 if let icon = meta.icon {
                     Image(nsImage: icon).resizable().frame(width: 17, height: 17)
@@ -490,9 +527,14 @@ private struct ClipCard: View {
                         Text("\(index + 1)")
                     }
                         .font(.system(size: 12, weight: .medium, design: .monospaced))
-                        .foregroundStyle(selected ? ink : Color.secondary)
+                        .foregroundStyle(selected ? Color.white : Color.secondary)
                         .padding(.horizontal, 9).frame(minWidth: 45, minHeight: 26)
-                        .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 6))
+                        .background {
+                            RoundedRectangle(cornerRadius: 6)
+                                .fill(selected ? AnyShapeStyle(Accent.fill) : AnyShapeStyle(Color.primary.opacity(0.045)))
+                                // A key that sits slightly proud, like the ⇧⌘V keys on the website.
+                                .shadow(color: selected ? Accent.deep.opacity(0.9) : .clear, radius: 0, y: 2)
+                        }
                 }
             }
             .padding(.horizontal, 17).frame(height: 44)
@@ -500,7 +542,8 @@ private struct ClipCard: View {
         .frame(width: 260, height: 244)
         .background(Color(nsColor: .textBackgroundColor).opacity(colorScheme == .dark ? 0.83 : 0.96))
         .clipShape(shape)
-        .overlay(shape.strokeBorder(selected ? ink.opacity(0.65) : Color.primary.opacity(hovering ? 0.16 : 0.075), lineWidth: selected ? 1.5 : 1))
+        .overlay(shape.strokeBorder(selected ? Accent.bright : Color.primary.opacity(hovering ? 0.16 : 0.075), lineWidth: selected ? 1.5 : 1))
+        .shadow(color: selected ? Accent.bright.opacity(colorScheme == .dark ? 0.42 : 0.3) : .clear, radius: 12)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: selected)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: hovering)
         .contentShape(shape).onHover { hovering = $0 }
@@ -516,7 +559,7 @@ private struct ClipCard: View {
         case .link:
             let url = URL(string: clip.text ?? "")
             VStack(alignment: .leading, spacing: 10) {
-                Image(systemName: "arrow.up.right").font(.system(size: 19, weight: .light)).foregroundStyle(ink)
+                Image(systemName: "arrow.up.right").font(.system(size: 19, weight: .light)).foregroundStyle(Accent.text)
                 Text(url?.host(percentEncoded: false)?.replacingOccurrences(of: "www.", with: "") ?? "Link")
                     .font(.system(size: 16, weight: .semibold)).lineLimit(1)
                 Text(clip.text ?? "").font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(3)
