@@ -42,7 +42,7 @@ final class PasteboardWatcher {
         self.timer = timer
     }
 
-    /// Call after Pastel itself writes to the pasteboard so the write isn't recorded as a new copy.
+    /// Call after Pasteds itself writes to the pasteboard so the write isn't recorded as a new copy.
     func syncChangeCount() {
         lastChange = pasteboard.changeCount
     }

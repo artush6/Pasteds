@@ -13,7 +13,25 @@ struct ClipStoreTests {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         try migrationAndGroups(at: root.appendingPathComponent("migration"))
         try retention(at: root.appendingPathComponent("retention"))
-        print("PASS: migration, group CRUD, membership persistence, pin retention, clear history, and image cleanup")
+        try renamedFolder(at: root.appendingPathComponent("rename"))
+        print("PASS: Pastel→Pasteds folder move, migration, group CRUD, membership persistence, pin retention, clear history, and image cleanup")
+    }
+
+    /// History kept under the old name moves to "Pasteds" once, and an existing "Pasteds" folder wins.
+    static func renamedFolder(at support: URL) throws {
+        let files = FileManager.default
+        let old = support.appendingPathComponent("Pastel/history.json")
+        try files.createDirectory(at: old.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("old".utf8).write(to: old)
+        let moved = ClipStore.historyDirectory(in: support)
+        try check(moved.lastPathComponent == "Pasteds", "history directory is named Pasteds")
+        try check(files.fileExists(atPath: moved.appendingPathComponent("history.json").path), "old history moved")
+        try check(!files.fileExists(atPath: old.path), "old folder no longer holds history")
+        try files.createDirectory(at: old.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("stale".utf8).write(to: old)
+        _ = ClipStore.historyDirectory(in: support)
+        let kept = try Data(contentsOf: moved.appendingPathComponent("history.json"))
+        try check(String(decoding: kept, as: UTF8.self) == "old", "an existing Pasteds folder is never replaced")
     }
 
     static func check(_ condition: @autoclosure () -> Bool, _ message: String) throws {

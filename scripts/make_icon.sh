@@ -1,5 +1,5 @@
 #!/bin/bash
-# Renders the custom vector monogram into app and menu bar artwork.
+# Renders the custom vector mark into app, menu bar, and wordmark-companion artwork.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -7,7 +7,9 @@ ICON_TMP=$(mktemp -d)
 trap 'rm -rf "$ICON_TMP"' EXIT
 export SWIFT_MODULECACHE_PATH="${SWIFT_MODULECACHE_PATH:-$ICON_TMP/swift-cache}"
 export CLANG_MODULE_CACHE_PATH="${CLANG_MODULE_CACHE_PATH:-$ICON_TMP/clang-cache}"
-swift scripts/Icon.swift "$ICON_TMP/icon.png" Resources/MenuBarIcon.pdf >/dev/null
+swift scripts/Icon.swift "$ICON_TMP/icon.png" Resources/MenuBarIcon.pdf "$ICON_TMP/mark.png" >/dev/null
+# The dot-less tile sits beside the "Pasteds." wordmark, which already carries the dot.
+sips -z 256 256 "$ICON_TMP/mark.png" --out Resources/AppMark.png >/dev/null
 ICON_SET="$ICON_TMP/AppIcon.iconset"
 mkdir -p "$ICON_SET"
 for s in 16 32 128 256 512; do
@@ -44,3 +46,4 @@ PY
 cp "$ICON_TMP/icon.png" Resources/AppIcon.png
 echo "Icon → Resources/AppIcon.icns"
 echo "Menu bar → Resources/MenuBarIcon.pdf"
+echo "Wordmark companion → Resources/AppMark.png"

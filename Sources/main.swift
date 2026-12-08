@@ -29,6 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         SettingsController.shared.shortcutDescription = hotKey.displayShortcut ?? "Open from menu bar"
         setUpStatusItem()
         enableLaunchAtLoginOnFirstRun()
+        UpdateChecker.shared.start()
 
         if !Paster.hasAccessibility { Paster.requestAccessibility() }
         if ProcessInfo.processInfo.arguments.contains("--show") { panel.show() }
@@ -48,23 +49,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func setUpMainMenu() {
         let mainMenu = NSMenu()
 
-        let appMenuItem = NSMenuItem(title: "Pastel", action: nil, keyEquivalent: "")
-        let appMenu = NSMenu(title: "Pastel")
+        let appMenuItem = NSMenuItem(title: "Pasteds", action: nil, keyEquivalent: "")
+        let appMenu = NSMenu(title: "Pasteds")
         appMenuItem.submenu = appMenu
         mainMenu.addItem(appMenuItem)
-        appMenu.addItem(NSMenuItem(title: "About Pastel", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: ""))
+        appMenu.addItem(NSMenuItem(title: "About Pasteds", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: ""))
+        let updates = NSMenuItem(title: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "")
+        updates.target = self
+        appMenu.addItem(updates)
         appMenu.addItem(.separator())
         let settings = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
         settings.target = self
         appMenu.addItem(settings)
         appMenu.addItem(.separator())
-        appMenu.addItem(NSMenuItem(title: "Hide Pastel", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h"))
+        appMenu.addItem(NSMenuItem(title: "Hide Pasteds", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h"))
         let hideOthers = NSMenuItem(title: "Hide Others", action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")
         hideOthers.keyEquivalentModifierMask = [.command, .option]
         appMenu.addItem(hideOthers)
         appMenu.addItem(NSMenuItem(title: "Show All", action: #selector(NSApplication.unhideAllApplications(_:)), keyEquivalent: ""))
         appMenu.addItem(.separator())
-        appMenu.addItem(NSMenuItem(title: "Quit Pastel", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        appMenu.addItem(NSMenuItem(title: "Quit Pasteds", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
 
         let editMenuItem = NSMenuItem(title: "Edit", action: nil, keyEquivalent: "")
         let editMenu = NSMenu(title: "Edit")
@@ -101,11 +105,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 image.isTemplate = true
                 button.image = image
             } else {
-                button.image = NSImage(systemSymbolName: "p.circle", accessibilityDescription: "Pastel")
+                button.image = NSImage(systemSymbolName: "p.circle", accessibilityDescription: "Pasteds")
             }
-            button.setAccessibilityLabel("Pastel clipboard history")
-            button.toolTip = hotKey.displayShortcut.map { "Pastel · \($0)" }
-                ?? "Pastel · Open from menu bar"
+            button.setAccessibilityLabel("Pasteds clipboard history")
+            button.toolTip = hotKey.displayShortcut.map { "Pasteds · \($0)" }
+                ?? "Pasteds · Open from menu bar"
         }
         let menu = NSMenu()
         menu.delegate = self
@@ -115,7 +119,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
 
-        let open = NSMenuItem(title: "Open Pastel", action: #selector(openBar),
+        if let version = UpdateChecker.shared.availableVersion {
+            let update = NSMenuItem(title: "Pasteds \(version) Is Available…", action: #selector(openSettings), keyEquivalent: "")
+            update.target = self
+            update.image = NSImage(systemSymbolName: "arrow.down.circle.fill", accessibilityDescription: nil)?
+                .withSymbolConfiguration(.init(paletteColors: [NSColor(srgbRed: 0.949, green: 0.420, blue: 0.165, alpha: 1)]))
+            menu.addItem(update)
+            menu.addItem(.separator())
+        }
+
+        let open = NSMenuItem(title: "Open Pasteds", action: #selector(openBar),
                              keyEquivalent: hotKey.isRegistered ? "v" : "")
         open.keyEquivalentModifierMask = hotKey.menuModifiers
         open.target = self
@@ -157,8 +170,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         clear.target = self
         menu.addItem(clear)
 
+        if UpdateChecker.shared.availableVersion == nil {
+            let updates = NSMenuItem(title: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "")
+            updates.target = self
+            menu.addItem(updates)
+        }
+
         menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "Quit Pastel", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        menu.addItem(NSMenuItem(title: "Quit Pasteds", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
     }
 
     @objc private func openBar() { panel.show() }
@@ -166,6 +185,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func openSettings() {
         panel.hide(animated: false)
         SettingsController.shared.show()
+    }
+
+    @objc private func checkForUpdates() {
+        UpdateChecker.shared.checkNow()
+        openSettings()
     }
 
     @objc private func toggleCapture() {
@@ -182,7 +206,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         do {
             if service.status == .enabled { try service.unregister() } else { try service.register() }
         } catch {
-            NSLog("Pastel: login item change failed: \(error)")
+            NSLog("Pasteds: login item change failed: \(error)")
         }
     }
 
@@ -204,7 +228,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             try SMAppService.mainApp.register()
             UserDefaults.standard.set(true, forKey: key)
         } catch {
-            NSLog("Pastel: initial login item registration failed: \(error)")
+            NSLog("Pasteds: initial login item registration failed: \(error)")
         }
     }
 }

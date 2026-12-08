@@ -87,15 +87,27 @@ final class ClipStore: ObservableObject {
         var groups: [ClipGroup]
     }
 
+    /// History lives in "Pasteds". Copies from before the rename kept it in "Pastel": move it over once.
+    nonisolated static func historyDirectory(in support: URL) -> URL {
+        let current = support.appendingPathComponent("Pasteds", isDirectory: true)
+        let previous = support.appendingPathComponent("Pastel", isDirectory: true)
+        let files = FileManager.default
+        if !files.fileExists(atPath: current.path), files.fileExists(atPath: previous.path) {
+            do { try files.moveItem(at: previous, to: current) }
+            catch { NSLog("Pasteds: could not move history from the Pastel folder: \(error)"); return previous }
+        }
+        return current
+    }
+
     init(baseURL: URL? = nil) {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        self.baseURL = baseURL ?? support.appendingPathComponent("Pastel", isDirectory: true)
+        self.baseURL = baseURL ?? Self.historyDirectory(in: support)
         imagesURL = self.baseURL.appendingPathComponent("Images", isDirectory: true)
         dbURL = self.baseURL.appendingPathComponent("history.json")
         do {
             try FileManager.default.createDirectory(at: imagesURL, withIntermediateDirectories: true)
         } catch {
-            NSLog("Pastel: could not create history directory: \(error)")
+            NSLog("Pasteds: could not create history directory: \(error)")
         }
 
         guard let data = try? Data(contentsOf: dbURL) else { return }
@@ -113,7 +125,7 @@ final class ClipStore: ObservableObject {
             // Version 1 stored only the array. Existing history and image filenames survive.
             clips = legacy
         } else {
-            NSLog("Pastel: could not decode clipboard history at \(dbURL.path)")
+            NSLog("Pasteds: could not decode clipboard history at \(dbURL.path)")
         }
     }
 
@@ -271,7 +283,7 @@ final class ClipStore: ObservableObject {
                 let data = try JSONEncoder().encode(snapshot)
                 try data.write(to: url, options: .atomic)
             } catch {
-                NSLog("Pastel: could not save clipboard history: \(error)")
+                NSLog("Pasteds: could not save clipboard history: \(error)")
             }
         }
     }

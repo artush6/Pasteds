@@ -9,6 +9,7 @@ final class PreviewDelegate: NSObject, NSApplicationDelegate {
         else if CommandLine.arguments.contains("--light") { AppSettings.shared.theme = .light }
         AppSettings.shared.applyAppearance()
         NSApp.activate()
+        if CommandLine.arguments.contains("--check-updates") { UpdateChecker.shared.checkNow() }
         if CommandLine.arguments.contains("--settings") { SettingsController.shared.show() }
         else { panel?.show() }
     }

@@ -1,6 +1,6 @@
-<p align="center"><img src="Resources/AppIcon.png" width="96" alt="Pastel icon"></p>
+<p align="center"><img src="Resources/AppIcon.png" width="96" alt="Pasteds icon"></p>
 
-# pastel
+# Pasteds
 
 A small, free, open-source clipboard shelf for macOS. Native Swift and SwiftUI, no third-party dependencies, no account, no subscription.
 
@@ -16,25 +16,39 @@ Copy something, and it stays close. Open the full-width shelf from any app, find
 - **Settings** for appearance, text separators, pausing capture, and opening at login.
 - **Keyboard shortcuts** for searching, navigation, pasting, and quick access to the first nine clips.
 
-## Requirements and installation
+## Installation
 
-macOS 26 or later and the Xcode command line tools. The repository currently ships source, not a signed/notarized download.
+Pasteds needs macOS 26 or later, on Apple silicon or Intel.
+
+1. [Download Pasteds.dmg](https://github.com/artush6/Pasteds/releases/latest/download/Pasteds.dmg).
+2. Open it and drag Pasteds into Applications.
+3. Press ⇧⌘V from any app.
+
+Pasteds isn't notarized yet. The first time you open it, macOS may say it can't verify the app: open **System Settings → Privacy & Security** and choose **Open Anyway**. You only do this once.
+
+### Updates
+
+Pasteds looks for a new version once a day by reading the version number on this repository's `main` branch. It never downloads or installs anything by itself. When there is a new version, Settings and the menu bar offer a **Download** button: quit Pasteds, open the new disk image, and drag it into Applications. Turn off automatic checks, or check right away, in **Settings → Updates**.
+
+### Building from source
+
+With the Xcode command line tools installed:
 
 ```sh
-git clone https://github.com/artush6/Pastel.git
-cd Pastel
+git clone https://github.com/artush6/Pasteds.git
+cd Pasteds
 ./build.sh install
 ```
 
-This builds `/Applications/Pastel.app` and launches it. Use `./build.sh` to build without installing; the result is `build/Pastel.app`.
+This builds `/Applications/Pasteds.app` and launches it. Use `./build.sh` to build without installing; the result is `build/Pasteds.app`.
 
-For automatic pasting, enable Pastel in **System Settings → Privacy & Security → Accessibility**. If access is unavailable, you can still copy a clip from the shelf and paste with ⌘V. A locally rebuilt, ad-hoc-signed app may need its Accessibility permission toggled again.
+For automatic pasting, enable Pasteds in **System Settings → Privacy & Security → Accessibility**. If access is unavailable, you can still copy a clip from the shelf and paste with ⌘V. A locally rebuilt, ad-hoc-signed app may need its Accessibility permission toggled again.
 
 ## Using the shelf
 
 | Shortcut | Action |
 | --- | --- |
-| ⇧⌘V | Open or close Pastel |
+| ⇧⌘V | Open or close Pasteds |
 | ⌥⌘V | Fallback if another app owns ⇧⌘V |
 | ← / → | Move between clips |
 | ⇧← / ⇧→ | Extend the selection |
@@ -50,7 +64,7 @@ For automatic pasting, enable Pastel in **System Settings → Privacy & Security
 | ⌘, | Open Settings |
 | Esc | Clear search, collapse multi-selection, then close |
 
-The menu bar shows the shortcut Pastel successfully registered. Double-click a clip to paste it. The Select button makes multi-selection available without modifier keys.
+The menu bar shows the shortcut Pasteds successfully registered. Double-click a clip to paste it. The Select button makes multi-selection available without modifier keys.
 
 ### Pasting several clips
 
@@ -66,7 +80,7 @@ Right-click a group to rename it, change its color, or delete it. Deleting a gro
 
 ## Privacy
 
-History and images live in `~/Library/Application Support/Pastel`. Preferences are stored in macOS UserDefaults. Pastel has no server, analytics, sync, or background network requests. It ignores common pasteboard markers used by password managers for concealed, transient, or automatically generated content. Ordinary copied content is stored locally, so pause capture when you need to.
+History and images live in `~/Library/Application Support/Pasteds`. Preferences are stored in macOS UserDefaults. Pasteds has no server, analytics, or sync. Its only network request is the daily update check, which downloads one public file from GitHub and sends nothing about you or your clips; you can turn it off in Settings. It ignores common pasteboard markers used by password managers for concealed, transient, or automatically generated content. Ordinary copied content is stored locally, so pause capture when you need to.
 
 ## Development
 
@@ -75,6 +89,7 @@ History and images live in `~/Library/Application Support/Pastel`. Preferences a
 ./scripts/test_settings.sh
 ./scripts/test_pasteboard.sh
 ./scripts/test_keyboard.sh
+./scripts/test_updates.sh
 ./scripts/preview.sh
 ./scripts/preview.sh --empty
 ```
@@ -90,3 +105,13 @@ Issues and small, focused pull requests are welcome. Keep the app native, lightw
 ## License
 
 [MIT](LICENSE). Free to use, modify, and share.
+
+## Releasing
+
+1. Raise `CFBundleShortVersionString` (and `CFBundleVersion`) in `Resources/Info.plist`.
+2. Commit and push `main`.
+3. Run `./scripts/release.sh --publish`.
+
+The script builds a universal app, lays out the drag-to-install disk image (`build/Pasteds.dmg`), tags `v<version>`, and uploads the image as the latest GitHub release. The website and the in-app Download button always point to `releases/latest/download/Pasteds.dmg`. Run `./scripts/release.sh` without `--publish` to build the image only. The first run asks to let your terminal control Finder, which arranges the installer window.
+
+To ship a download that opens without the Gatekeeper warning, set `PASTEL_SIGN_IDENTITY` to a Developer ID Application certificate and `PASTEL_NOTARY_PROFILE` to a `notarytool` keychain profile. The script then signs, notarizes, and staples the image.

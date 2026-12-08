@@ -31,7 +31,7 @@ final class SettingsController: NSObject, ObservableObject, NSWindowDelegate {
             let window = NSWindow(contentRect: NSRect(origin: .zero, size: host.fittingSize),
                                   styleMask: [.titled, .closable, .fullSizeContentView],
                                   backing: .buffered, defer: false)
-            window.title = "Pastel Settings"
+            window.title = "Pasteds Settings"
             window.titleVisibility = .hidden
             window.titlebarAppearsTransparent = true
             window.isMovableByWindowBackground = true
@@ -97,6 +97,7 @@ final class SettingsController: NSObject, ObservableObject, NSWindowDelegate {
 private struct SettingsView: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var controller: SettingsController
+    @ObservedObject var updates = UpdateChecker.shared
     @Environment(\.colorScheme) private var colorScheme
 
     private var version: String {
@@ -132,7 +133,7 @@ private struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     section("03 — System") {
                         SettingRow("Open at Login", detail: controller.loginNeedsApproval
-                                   ? "Finish enabling Pastel in Login Items." : "Keep the shelf ready after you sign in.") {
+                                   ? "Finish enabling Pasteds in Login Items." : "Keep the shelf ready after you sign in.") {
                             if controller.loginNeedsApproval {
                                 Button("Open Login Items…", action: controller.openLoginItems)
                                     .buttonStyle(PastelButtonStyle(prominent: true))
@@ -150,7 +151,7 @@ private struct SettingsView: View {
                         Hairline()
                         SettingRow("Automatic paste", detail: controller.hasAccessibility
                                    ? "Accessibility access is enabled."
-                                   : "Allow Pastel to paste into other apps.") {
+                                   : "Allow Pasteds to paste into other apps.") {
                             if controller.hasAccessibility {
                                 HStack(spacing: 10) {
                                     Image(systemName: "checkmark.circle.fill")
@@ -169,6 +170,15 @@ private struct SettingsView: View {
                         Text(error).font(.system(size: 11.5)).foregroundStyle(.red)
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.horizontal, 4)
+                    }
+                }
+
+                section("04 — Updates") {
+                    UpdateRow(updates: updates)
+                    Hairline()
+                    SettingRow("Check automatically", detail: "Looks at GitHub once a day. Nothing installs on its own.") {
+                        Toggle("Check for updates automatically", isOn: $updates.checksAutomatically)
+                            .toggleStyle(PastelSwitch())
                     }
                 }
             }
@@ -191,7 +201,7 @@ private struct SettingsView: View {
 
     private var header: some View {
         HStack(spacing: 14) {
-            Image(nsImage: NSApp.applicationIconImage)
+            Image(nsImage: Mark.image)
                 .resizable().frame(width: 44, height: 44)
                 .shadow(color: .black.opacity(0.08), radius: 6, y: 3)
                 .accessibilityHidden(true)
@@ -208,14 +218,11 @@ private struct SettingsView: View {
 
     private var footer: some View {
         HStack(spacing: 10) {
-            Image(nsImage: NSApp.applicationIconImage)
-                .resizable().frame(width: 18, height: 18)
-                .accessibilityHidden(true)
             Wordmark(size: 13)
             Text("Free and open source").font(.system(size: 11.5)).foregroundStyle(.secondary)
             Spacer()
-            FooterLink(title: "MIT", url: URL(string: "https://github.com/artush6/Pastel/blob/main/LICENSE")!)
-            FooterLink(title: "GitHub ↗", url: URL(string: "https://github.com/artush6/Pastel")!)
+            FooterLink(title: "MIT", url: URL(string: "https://github.com/artush6/Pasteds/blob/main/LICENSE")!)
+            FooterLink(title: "GitHub ↗", url: URL(string: "https://github.com/artush6/Pasteds")!)
         }
         .padding(.horizontal, 28).frame(height: 52)
         .overlay(alignment: .top) { Rectangle().fill(Color.primary.opacity(0.07)).frame(height: 1) }
@@ -232,6 +239,50 @@ private struct SettingsView: View {
                 .shadow(color: .black.opacity(0.04), radius: 1, y: 1)
                 .shadow(color: .black.opacity(colorScheme == .dark ? 0.2 : 0.05), radius: 15, y: 10)
         }
+    }
+}
+
+/// Where this copy stands, and the one thing to do about it.
+private struct UpdateRow: View {
+    @ObservedObject var updates: UpdateChecker
+
+    var body: some View {
+        switch updates.state {
+        case .available(let version) where updates.downloadStarted:
+            SettingRow("Pasteds \(version) is downloading", detail: "Quit Pasteds, open Pasteds.dmg, and drag it into Applications.") {
+                HStack(spacing: 8) {
+                    Button("Download Again", action: updates.download).buttonStyle(PastelButtonStyle())
+                    Button("Quit Pasteds") { NSApp.terminate(nil) }.buttonStyle(PastelButtonStyle(prominent: true))
+                }
+            }
+        case .available(let version):
+            SettingRow("Pasteds \(version) is available", detail: "You have \(updates.currentVersion).") {
+                HStack(spacing: 8) {
+                    Button("What’s New", action: updates.openReleaseNotes).buttonStyle(PastelButtonStyle())
+                    Button("Download", action: updates.download).buttonStyle(PastelButtonStyle(prominent: true))
+                }
+            }
+        case .checking:
+            SettingRow("Checking for updates…", detail: "Version \(updates.currentVersion)") {
+                ProgressView().controlSize(.small).tint(Accent.bright)
+            }
+        case .failed(let message):
+            SettingRow("Couldn’t check for updates", detail: message) {
+                Button("Try Again", action: updates.checkNow).buttonStyle(PastelButtonStyle())
+            }
+        case .upToDate, .idle:
+            SettingRow(updates.state == .upToDate ? "Pasteds is up to date" : "Updates",
+                       detail: lastCheckedText) {
+                Button("Check Now", action: updates.checkNow).buttonStyle(PastelButtonStyle())
+            }
+        }
+    }
+
+    private var lastCheckedText: String {
+        let version = "Version \(updates.currentVersion)"
+        guard let date = updates.lastChecked else { return "\(version) · Not checked yet" }
+        if Date().timeIntervalSince(date) < 60 { return "\(version) · Checked just now" }
+        return "\(version) · Checked \(date.formatted(.relative(presentation: .named)))"
     }
 }
 

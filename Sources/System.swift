@@ -49,7 +49,7 @@ final class HotKey {
             return noErr
         }, 1, &spec, nil, &handlerRef)
         guard handlerStatus == noErr else {
-            NSLog("Pastel: hotkey handler installation failed (status %d)", handlerStatus)
+            NSLog("Pasteds: hotkey handler installation failed (status %d)", handlerStatus)
             return
         }
 
@@ -64,7 +64,7 @@ final class HotKey {
                 registeredModifiers = candidate
                 return
             }
-            NSLog("Pastel: hotkey registration failed (modifiers %d, status %d)", candidate, status)
+            NSLog("Pasteds: hotkey registration failed (modifiers %d, status %d)", candidate, status)
         }
         if let handlerRef { RemoveEventHandler(handlerRef) }
         handlerRef = nil

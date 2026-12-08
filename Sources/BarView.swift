@@ -6,6 +6,11 @@ private let pastelClipType = "app.pastel.clip-id"
 private let ink = Color.primary
 
 /// The orange from the website: `--accent` (#c2410c) for text, `--accent-bright` (#f26b2a) for fills.
+/// The app tile without its dot, for places where the "Pasteds." wordmark sits right beside it.
+enum Mark {
+    @MainActor static let image: NSImage = Bundle.main.image(forResource: "AppMark") ?? NSApp.applicationIconImage
+}
+
 enum Accent {
     /// Readable orange for text and icons: deep in light mode, lifted in dark mode.
     static let text = Color(nsColor: NSColor(name: "PastelAccentText") { appearance in
@@ -24,9 +29,9 @@ enum Accent {
 struct Wordmark: View {
     var size: CGFloat = 17
     var body: some View {
-        Text("pastel\(Text(".").foregroundStyle(Accent.bright))")
+        Text("Pasteds\(Text(".").foregroundStyle(Accent.bright))")
             .font(.system(size: size, weight: .medium)).tracking(-size * 0.02)
-            .accessibilityLabel("Pastel")
+            .accessibilityLabel("Pasteds")
     }
 }
 
@@ -46,6 +51,7 @@ struct BarView: View {
     @ObservedObject var store: ClipStore
     @ObservedObject var ui: UIState
     @ObservedObject private var settings = AppSettings.shared
+    @ObservedObject private var updates = UpdateChecker.shared
     var onPaste: (Clip) -> Void
     var onDelete: (Clip) -> Void
     var onClose: () -> Void
@@ -97,7 +103,7 @@ struct BarView: View {
 
     private var toolbar: some View {
         HStack(spacing: 12) {
-            Image(nsImage: NSApp.applicationIconImage)
+            Image(nsImage: Mark.image)
                 .resizable().frame(width: 26, height: 26)
                 .accessibilityHidden(true)
             Wordmark(size: 17)
@@ -109,6 +115,19 @@ struct BarView: View {
                     .foregroundStyle(Accent.text)
                     .padding(.horizontal, 8).frame(height: 22)
                     .background(Accent.bright.opacity(0.12), in: Capsule())
+            }
+            if let version = updates.availableVersion {
+                Button {
+                    onClose()
+                    SettingsController.shared.show()
+                } label: {
+                    Label("Pasteds \(version) available", systemImage: "arrow.down.circle.fill")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(Accent.text)
+                        .padding(.horizontal, 8).frame(height: 22)
+                        .background(Accent.bright.opacity(0.12), in: Capsule())
+                }
+                .buttonStyle(.plain).help("Open Settings to download the new version")
             }
             Spacer(minLength: 12)
             Button {
@@ -136,7 +155,7 @@ struct BarView: View {
                     .foregroundStyle(.secondary).frame(width: 28, height: 28)
                     .background(Color.primary.opacity(0.05), in: Circle())
             }
-            .buttonStyle(.plain).help("Close (Esc)").accessibilityLabel("Close Pastel")
+            .buttonStyle(.plain).help("Close (Esc)").accessibilityLabel("Close Pasteds")
         }
         .padding(.horizontal, 26).frame(height: 62)
     }
