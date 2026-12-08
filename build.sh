@@ -26,8 +26,18 @@ echo "Built $APP"
 
 if [ "${1:-}" = "install" ]; then
   pkill -x Pastel 2>/dev/null || true
+  # Let the previous process exit before replacing its bundle.
+  for attempt in {1..30}; do
+    if ! pgrep -x Pastel >/dev/null; then break; fi
+    sleep 0.1
+  done
+  if pgrep -x Pastel >/dev/null; then
+    echo "Pastel is still closing. Please quit it and run the installer again." >&2
+    exit 1
+  fi
   rm -rf /Applications/Pastel.app
   cp -R "$APP" /Applications/
-  open /Applications/Pastel.app
+  # A fresh instance avoids Launch Services trying to reopen the exited PID.
+  open -n /Applications/Pastel.app
   echo "Installed to /Applications and launched"
 fi
