@@ -1,0 +1,20 @@
+# Local builds and generated intermediates
+build/
+.build/
+.swiftpm/
+*.dSYM/
+*.iconset/
+.DS_Store
+
+# Per-user editor state
+xcuserdata/
+*.xcuserstate
+.idea/
+
+# Local agent state and credentials
+.codex/
+.agents/
+.aws/
+.env
+.env.*
+!.env.example

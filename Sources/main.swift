@@ -1,0 +1,218 @@
+import AppKit
+import Carbon.HIToolbox
+import ServiceManagement
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    private let store = ClipStore.shared
+    private var watcher: PasteboardWatcher!
+    private var panel: PanelController!
+    private var hotKey: HotKey!
+    private var statusItem: NSStatusItem!
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        if let url = Bundle.main.url(forResource: "AppIcon", withExtension: "icns"),
+           let icon = NSImage(contentsOf: url) {
+            NSApp.applicationIconImage = icon
+        }
+        AppSettings.shared.applyAppearance()
+        setUpMainMenu()
+        watcher = PasteboardWatcher(store: store)
+        watcher.start()
+        panel = PanelController(store: store, watcher: watcher)
+
+        // Prefer ⇧⌘V; use ⌥⌘V when another app already owns it.
+        hotKey = HotKey(keyCode: kVK_ANSI_V, modifiers: cmdKey | shiftKey) { [weak self] in
+            self?.panel.toggle()
+        }
+
+        SettingsController.shared.shortcutDescription = hotKey.displayShortcut ?? "Open from menu bar"
+        setUpStatusItem()
+        enableLaunchAtLoginOnFirstRun()
+
+        if !Paster.hasAccessibility { Paster.requestAccessibility() }
+        if ProcessInfo.processInfo.arguments.contains("--show") { panel.show() }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        panel.show()
+        return false
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        store.flushPendingWrites()
+    }
+
+    // MARK: Menu bar
+
+    private func setUpMainMenu() {
+        let mainMenu = NSMenu()
+
+        let appMenuItem = NSMenuItem(title: "Pastel", action: nil, keyEquivalent: "")
+        let appMenu = NSMenu(title: "Pastel")
+        appMenuItem.submenu = appMenu
+        mainMenu.addItem(appMenuItem)
+        appMenu.addItem(NSMenuItem(title: "About Pastel", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: ""))
+        appMenu.addItem(.separator())
+        let settings = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
+        settings.target = self
+        appMenu.addItem(settings)
+        appMenu.addItem(.separator())
+        appMenu.addItem(NSMenuItem(title: "Hide Pastel", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h"))
+        let hideOthers = NSMenuItem(title: "Hide Others", action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")
+        hideOthers.keyEquivalentModifierMask = [.command, .option]
+        appMenu.addItem(hideOthers)
+        appMenu.addItem(NSMenuItem(title: "Show All", action: #selector(NSApplication.unhideAllApplications(_:)), keyEquivalent: ""))
+        appMenu.addItem(.separator())
+        appMenu.addItem(NSMenuItem(title: "Quit Pastel", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+
+        let editMenuItem = NSMenuItem(title: "Edit", action: nil, keyEquivalent: "")
+        let editMenu = NSMenu(title: "Edit")
+        editMenuItem.submenu = editMenu
+        mainMenu.addItem(editMenuItem)
+        editMenu.addItem(NSMenuItem(title: "Undo", action: Selector(("undo:")), keyEquivalent: "z"))
+        let redo = NSMenuItem(title: "Redo", action: Selector(("redo:")), keyEquivalent: "z")
+        redo.keyEquivalentModifierMask = [.command, .shift]
+        editMenu.addItem(redo)
+        editMenu.addItem(.separator())
+        editMenu.addItem(NSMenuItem(title: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x"))
+        editMenu.addItem(NSMenuItem(title: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c"))
+        editMenu.addItem(NSMenuItem(title: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v"))
+        editMenu.addItem(NSMenuItem(title: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a"))
+
+        let windowMenuItem = NSMenuItem(title: "Window", action: nil, keyEquivalent: "")
+        let windowMenu = NSMenu(title: "Window")
+        windowMenuItem.submenu = windowMenu
+        mainMenu.addItem(windowMenuItem)
+        windowMenu.addItem(NSMenuItem(title: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w"))
+        windowMenu.addItem(.separator())
+        windowMenu.addItem(NSMenuItem(title: "Bring All to Front", action: #selector(NSApplication.arrangeInFront(_:)), keyEquivalent: ""))
+
+        NSApp.mainMenu = mainMenu
+        NSApp.windowsMenu = windowMenu
+    }
+
+    private func setUpStatusItem() {
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        if let button = statusItem.button {
+            if let url = Bundle.main.url(forResource: "MenuBarIcon", withExtension: "pdf"),
+               let image = NSImage(contentsOf: url) {
+                image.size = NSSize(width: 18, height: 18)
+                image.isTemplate = true
+                button.image = image
+            } else {
+                button.image = NSImage(systemSymbolName: "p.circle", accessibilityDescription: "Pastel")
+            }
+            button.setAccessibilityLabel("Pastel clipboard history")
+            button.toolTip = hotKey.displayShortcut.map { "Pastel · \($0)" }
+                ?? "Pastel · Open from menu bar"
+        }
+        let menu = NSMenu()
+        menu.delegate = self
+        statusItem.menu = menu
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+
+        let open = NSMenuItem(title: "Open Pastel", action: #selector(openBar),
+                             keyEquivalent: hotKey.isRegistered ? "v" : "")
+        open.keyEquivalentModifierMask = hotKey.menuModifiers
+        open.target = self
+        menu.addItem(open)
+
+        if !hotKey.isRegistered {
+            let unavailable = NSMenuItem(title: "Shortcut unavailable — open from menu bar",
+                                         action: nil, keyEquivalent: "")
+            unavailable.isEnabled = false
+            menu.addItem(unavailable)
+        }
+
+        let count = NSMenuItem(title: "\(store.clips.count) items in history", action: nil, keyEquivalent: "")
+        count.isEnabled = false
+        menu.addItem(count)
+        menu.addItem(.separator())
+
+        let settings = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
+        settings.target = self
+        menu.addItem(settings)
+
+        let paused = NSMenuItem(title: "Pause Capture", action: #selector(toggleCapture), keyEquivalent: "")
+        paused.target = self
+        paused.state = AppSettings.shared.pauseCapture ? .on : .off
+        menu.addItem(paused)
+
+        let login = NSMenuItem(title: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
+        login.target = self
+        login.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        menu.addItem(login)
+
+        if !Paster.hasAccessibility {
+            let ax = NSMenuItem(title: "Allow Pasting (Accessibility)…", action: #selector(askAccessibility), keyEquivalent: "")
+            ax.target = self
+            menu.addItem(ax)
+        }
+
+        let clear = NSMenuItem(title: "Clear History…", action: #selector(clearHistory), keyEquivalent: "")
+        clear.target = self
+        menu.addItem(clear)
+
+        menu.addItem(.separator())
+        menu.addItem(NSMenuItem(title: "Quit Pastel", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+    }
+
+    @objc private func openBar() { panel.show() }
+
+    @objc private func openSettings() {
+        panel.hide(animated: false)
+        SettingsController.shared.show()
+    }
+
+    @objc private func toggleCapture() {
+        AppSettings.shared.pauseCapture.toggle()
+    }
+
+    @objc private func askAccessibility() {
+        Paster.requestAccessibility()
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+    }
+
+    @objc private func toggleLogin() {
+        let service = SMAppService.mainApp
+        do {
+            if service.status == .enabled { try service.unregister() } else { try service.register() }
+        } catch {
+            NSLog("Pastel: login item change failed: \(error)")
+        }
+    }
+
+    @objc private func clearHistory() {
+        NSApp.activate()
+        let alert = NSAlert()
+        alert.messageText = "Clear clipboard history?"
+        alert.informativeText = "History will be cleared. Items saved in your groups will stay. This can’t be undone."
+        alert.addButton(withTitle: "Clear")
+        alert.addButton(withTitle: "Cancel")
+        alert.buttons.first?.hasDestructiveAction = true
+        if alert.runModal() == .alertFirstButtonReturn { store.clear() }
+    }
+
+    private func enableLaunchAtLoginOnFirstRun() {
+        let key = "didConfigureLoginItem"
+        guard !UserDefaults.standard.bool(forKey: key) else { return }
+        do {
+            try SMAppService.mainApp.register()
+            UserDefaults.standard.set(true, forKey: key)
+        } catch {
+            NSLog("Pastel: initial login item registration failed: \(error)")
+        }
+    }
+}
+
+MainActor.assumeIsolated {
+    let app = NSApplication.shared
+    let delegate = AppDelegate()
+    app.delegate = delegate
+    app.setActivationPolicy(.accessory)
+    app.run()
+}

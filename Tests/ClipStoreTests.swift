@@ -1,0 +1,101 @@
+import AppKit
+
+private struct CheckFailure: Error, CustomStringConvertible {
+    let description: String
+}
+
+@main
+struct ClipStoreTests {
+    @MainActor
+    static func main() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("PastelStoreTests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try migrationAndGroups(at: root.appendingPathComponent("migration"))
+        try retention(at: root.appendingPathComponent("retention"))
+        print("PASS: migration, group CRUD, membership persistence, pin retention, clear history, and image cleanup")
+    }
+
+    static func check(_ condition: @autoclosure () -> Bool, _ message: String) throws {
+        if !condition() { throw CheckFailure(description: message) }
+    }
+
+    static func textClip(_ text: String) -> Clip {
+        Clip(kind: .text, text: text, hash: "t:\(text)", date: Date(), appName: "Test")
+    }
+
+    @MainActor
+    static func migrationAndGroups(at root: URL) throws {
+        let imageDirectory = root.appendingPathComponent("Images")
+        try FileManager.default.createDirectory(at: imageDirectory, withIntermediateDirectories: true)
+        let first = textClip("keep my legacy history")
+        let ordinary = textClip("ordinary history")
+        let image = Clip(kind: .image, imageName: "saved.png", hash: "image", date: Date())
+        let imageURL = imageDirectory.appendingPathComponent("saved.png")
+        try Data([1, 2, 3]).write(to: imageURL)
+        try JSONEncoder().encode([first, ordinary, image]).write(to: root.appendingPathComponent("history.json"))
+
+        let store = ClipStore(baseURL: root)
+        try check(store.clips.map(\.id) == [first.id, ordinary.id, image.id], "Legacy IDs or ordering changed")
+        try check(store.groups.isEmpty, "Legacy history should start without groups")
+        guard let work = store.createGroup(name: "  Work \n", color: .violet),
+              let design = store.createGroup(name: "Design", color: .mint) else {
+            throw CheckFailure(description: "Valid groups could not be created")
+        }
+        try check(work.name == "Work", "Group names must be trimmed")
+        try check(store.createGroup(name: "work", color: .blue) == nil, "Case-insensitive duplicates were accepted")
+        try check(store.createGroup(name: " \n", color: .blue) == nil, "Blank group was accepted")
+        store.add(first, to: work)
+        store.add(first, to: work)
+        store.add(image, to: work)
+        store.add(first, to: design)
+        store.updateGroup(design, name: "Research", color: .blue)
+        store.updateGroup(design, name: "WORK", color: .rose)
+        try check(store.groups.last?.name == "Research", "Duplicate rename should leave the group unchanged")
+        try check(store.groupCount(work) == 2, "Duplicate membership created duplicate clips")
+        try check(store.groups(for: first).count == 2, "A clip should be reusable in multiple groups")
+        store.flushPendingWrites()
+
+        let restored = ClipStore(baseURL: root)
+        try check(restored.clips.map(\.id) == store.clips.map(\.id), "History did not round-trip")
+        try check(restored.groups == store.groups, "Group metadata or memberships did not round-trip")
+        restored.add(textClip("keep my legacy history"))
+        try check(restored.clips.count == 3, "Recopy duplicated a saved clip")
+        try check(restored.groups(for: first).count == 2, "Recopy lost group membership")
+        try check(restored.clips(in: work.id).map(\.id) == [first.id, image.id], "Group item order changed on recopy")
+        restored.clear()
+        try check(Set(restored.clips.map(\.id)) == Set([first.id, image.id]), "Clear history removed saved clips")
+        try check(FileManager.default.fileExists(atPath: imageURL.path), "Clear history deleted a saved image")
+        restored.remove(first, from: work)
+        try check(restored.groups(for: first).count == 1, "Removing membership affected other groups")
+        restored.deleteGroup(design)
+        try check(restored.clips.contains(where: { $0.id == first.id }), "Deleting a group deleted its contents")
+        restored.remove(image)
+        try check(restored.groupCount(work) == 0, "Deleting a clip left a dangling group membership")
+        try check(!FileManager.default.fileExists(atPath: imageURL.path), "Deleting an image did not remove its file")
+        restored.flushPendingWrites()
+        let final = ClipStore(baseURL: root)
+        try check(final.groups == restored.groups && final.clips == restored.clips, "Removal changes were not persisted")
+    }
+
+    @MainActor
+    static func retention(at root: URL) throws {
+        let store = ClipStore(baseURL: root)
+        let pinned = textClip("old but saved")
+        store.add(pinned)
+        guard let group = store.createGroup(name: "Keep", color: .amber) else {
+            throw CheckFailure(description: "Retention group could not be created")
+        }
+        store.add(pinned, to: group)
+        for number in 0..<505 { store.add(textClip("history \(number)")) }
+        try check(store.clips.count == store.maxItems + 1, "Rolling history limit counted saved clips")
+        try check(store.ungroupedCount == store.maxItems, "Ungrouped history exceeded its limit")
+        try check(store.clips(in: group.id).first?.id == pinned.id, "An old saved clip was evicted")
+        try check(!store.clips.contains(where: { $0.text == "history 0" }), "The oldest ordinary item was not evicted")
+        store.clear()
+        try check(store.clips.map(\.id) == [pinned.id], "History cleanup did not retain only the saved clip")
+        store.flushPendingWrites()
+        let restored = ClipStore(baseURL: root)
+        try check(restored.clips(in: group.id).map(\.id) == [pinned.id], "Retained clip did not survive relaunch")
+    }
+}
