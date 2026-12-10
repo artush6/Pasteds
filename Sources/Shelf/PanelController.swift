@@ -1,0 +1,225 @@
+import AppKit
+import SwiftUI
+
+/// A nonactivating shelf: it can take keyboard input without replacing the paste destination.
+@MainActor
+final class PanelController: NSObject, NSWindowDelegate {
+    let store: ClipStore
+    private let watcher: PasteboardWatcher
+    let ui = UIState()
+    private(set) var panel: PastelPanel!
+    var keyMonitor: Any?
+    var localClickMonitor: Any?
+    var globalClickMonitor: Any?
+    private var screenObserver: NSObjectProtocol?
+    private var menuObservers: [NSObjectProtocol] = []
+    private var menuTrackingDepth = 0
+    var isTrackingMenu: Bool { menuTrackingDepth > 0 }
+    private var isHiding = false
+    private var transition = 0
+    private var destination: NSRunningApplication?
+    private var displayID: CGDirectDisplayID?
+
+    private let barHeight: CGFloat = 424
+    private var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
+    init(store: ClipStore, watcher: PasteboardWatcher) {
+        self.store = store
+        self.watcher = watcher
+        super.init()
+        buildPanel()
+        let notifications = NotificationCenter.default
+        menuObservers = [
+            notifications.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.menuTrackingDepth += 1 }
+            },
+            notifications.addObserver(forName: NSMenu.didEndTrackingNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.menuTrackingDepth = max(0, self.menuTrackingDepth - 1)
+                }
+            }
+        ]
+        screenObserver = notifications.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.repositionForScreenChange() }
+        }
+    }
+
+    var visibleClips: [Clip] {
+        store.clips(in: ui.groupID).filter { clip in
+            (ui.filter == nil || clip.kind == ui.filter) && clip.matches(ui.query)
+        }
+    }
+
+    private func buildPanel() {
+        let panel = PastelPanel(contentRect: NSRect(x: 0, y: 0, width: 1200, height: barHeight),
+                                styleMask: [.nonactivatingPanel, .borderless, .fullSizeContentView],
+                                backing: .buffered, defer: false)
+        panel.isFloatingPanel = true
+        panel.level = .statusBar
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
+        panel.backgroundColor = .clear
+        panel.isOpaque = false
+        panel.hasShadow = true
+        panel.hidesOnDeactivate = false
+        panel.isMovable = false
+        panel.animationBehavior = .none
+        panel.delegate = self
+        panel.isReleasedWhenClosed = false
+
+        let root = BarView(
+            store: store, ui: ui,
+            onPaste: { [weak self] in self?.paste($0) },
+            onDelete: { [weak self] in self?.delete($0) },
+            onClose: { [weak self] in self?.hide() },
+            onPasteSelection: { [weak self] in self?.paste($0) },
+            onCopySelection: { [weak self] in self?.copyOnly($0) }
+        )
+        let host = NSHostingView(rootView: root)
+        host.sizingOptions = []
+        let glass = NSGlassEffectView()
+        glass.cornerRadius = 0
+        glass.contentView = host
+        panel.contentView = glass
+        self.panel = panel
+    }
+
+    // MARK: Show / hide
+
+    func toggle() {
+        panel.isVisible && !isHiding ? hide() : show()
+    }
+
+    func show() {
+        if panel.isVisible && !isHiding {
+            panel.makeKeyAndOrderFront(nil)
+            return
+        }
+        let mouse = NSEvent.mouseLocation
+        guard let screen = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) })
+                ?? NSScreen.main else { return }
+        displayID = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
+        let target = frame(for: screen)
+
+        let frontmost = NSWorkspace.shared.frontmostApplication
+        destination = frontmost?.processIdentifier == ProcessInfo.processInfo.processIdentifier ? nil : frontmost
+        ui.query = ""
+        ui.filter = nil
+        ui.resetSelection(in: visibleClips)
+        ui.isEditingGroup = false
+        if let id = ui.groupID, !store.groups.contains(where: { $0.id == id }) { ui.groupID = nil }
+        isHiding = false
+        transition += 1
+
+        panel.setFrame(reduceMotion ? target : target.offsetBy(dx: 0, dy: -12), display: false)
+        panel.alphaValue = reduceMotion ? 1 : 0
+        panel.makeKeyAndOrderFront(nil)
+        if !reduceMotion {
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0.36
+                ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 0.61, 0.36, 1)
+                panel.animator().setFrame(target, display: true)
+                panel.animator().alphaValue = 1
+            }
+        }
+        installMonitors()
+    }
+
+    func hide(animated: Bool = true) {
+        guard panel.isVisible else { return }
+        guard !isHiding || !animated else { return }
+        transition += 1
+        let currentTransition = transition
+        removeMonitors()
+        ui.isEditingGroup = false
+        guard animated && !reduceMotion else {
+            isHiding = false
+            panel.orderOut(nil)
+            panel.alphaValue = 1
+            return
+        }
+        isHiding = true
+        let originalFrame = panel.frame
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = 0.24
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            panel.animator().setFrame(originalFrame.offsetBy(dx: 0, dy: -8), display: true)
+            panel.animator().alphaValue = 0
+        }, completionHandler: { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.transition == currentTransition, self.isHiding else { return }
+                self.panel.orderOut(nil)
+                self.panel.alphaValue = 1
+                self.isHiding = false
+            }
+        })
+    }
+
+    private func frame(for screen: NSScreen) -> NSRect {
+        NSRect(x: screen.frame.minX, y: screen.frame.minY,
+               width: screen.frame.width, height: min(barHeight, screen.frame.height))
+    }
+
+    private func repositionForScreenChange() {
+        guard panel.isVisible, !isHiding else { return }
+        let screen = NSScreen.screens.first {
+            ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID) == displayID
+        } ?? NSScreen.main
+        if let screen { panel.setFrame(frame(for: screen), display: true) }
+    }
+
+    func windowDidResignKey(_ notification: Notification) {
+        // Menus and popovers temporarily take key status. Give AppKit a turn to
+        // announce menu tracking before deciding this was an outside interaction.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, !self.panel.isKeyWindow,
+                  !self.ui.isEditingGroup, !self.isTrackingMenu else { return }
+            self.hide()
+        }
+    }
+
+    // MARK: Actions
+
+    func paste(_ clip: Clip) { paste([clip]) }
+
+    func paste(_ clips: [Clip]) {
+        let target = destination
+        guard copyOnly(clips) else { return }
+        hide(animated: false)
+        guard Paster.hasAccessibility else {
+            Paster.requestAccessibility()
+            return
+        }
+        guard let target, !target.isTerminated else { return }
+        target.activate()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.10) {
+            // Never send a paste into an unrelated app if focus changed in the meantime.
+            guard NSWorkspace.shared.frontmostApplication?.processIdentifier == target.processIdentifier else { return }
+            Paster.sendPasteKeystroke()
+        }
+    }
+
+    @discardableResult
+    func copyOnly(_ clip: Clip) -> Bool { copyOnly([clip]) }
+
+    @discardableResult
+    func copyOnly(_ clips: [Clip]) -> Bool {
+        guard !clips.isEmpty else { return false }
+        guard Paster.write(clips, store: store, separator: AppSettings.shared.pasteSeparator.stringValue) else {
+            ui.pasteError = "One or more selected clips are no longer available. Your clipboard hasn’t been changed."
+            return false
+        }
+        ui.pasteError = nil
+        watcher.syncChangeCount()
+        // Bumping in reverse preserves the selected visible order at the top of history.
+        for clip in clips.reversed() { store.bump(hash: clip.hash) }
+        return true
+    }
+
+    func delete(_ clip: Clip) {
+        store.remove(clip)
+        ui.reconcileSelection(in: visibleClips)
+    }
+}

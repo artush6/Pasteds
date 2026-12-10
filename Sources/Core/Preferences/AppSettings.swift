@@ -1,38 +1,6 @@
 import AppKit
 import Combine
 
-enum AppTheme: String, CaseIterable, Identifiable {
-    case system, light, dark
-    var id: String { rawValue }
-    var title: String { rawValue.capitalized }
-    var appearanceName: NSAppearance.Name? {
-        switch self {
-        case .system: nil
-        case .light: .aqua
-        case .dark: .darkAqua
-        }
-    }
-}
-
-enum PasteSeparator: String, CaseIterable, Identifiable {
-    case newline, blankLine, space
-    var id: String { rawValue }
-    var title: String {
-        switch self {
-        case .newline: "New line"
-        case .blankLine: "Blank line"
-        case .space: "Space"
-        }
-    }
-    var stringValue: String {
-        switch self {
-        case .newline: "\n"
-        case .blankLine: "\n\n"
-        case .space: " "
-        }
-    }
-}
-
 /// Preferences live in UserDefaults, separately from clipboard history.
 @MainActor
 final class AppSettings: ObservableObject {

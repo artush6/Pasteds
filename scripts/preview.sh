@@ -8,8 +8,7 @@ mkdir -p "$PREVIEW_APP/Contents/MacOS" "$PREVIEW_APP/Contents/Resources"
 swiftc -O -swift-version 5 -parse-as-library \
   -module-cache-path "$PREVIEW_ROOT/ModuleCache" \
   -target "$(uname -m)-apple-macos26.0" \
-  Sources/ClipStore.swift Sources/PasteboardWatcher.swift Sources/System.swift \
-  Sources/PanelController.swift Sources/BarView.swift Sources/AppSettings.swift Sources/Settings.swift Sources/Updater.swift Tests/PreviewMain.swift \
+  $(find Sources -name '*.swift' -not -path 'Sources/App/*' | sort) Tests/Preview/PreviewMain.swift \
   -o "$PREVIEW_APP/Contents/MacOS/PastelPreview"
 cp Resources/AppIcon.png Resources/AppMark.png "$PREVIEW_APP/Contents/Resources/"
 VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Resources/Info.plist)

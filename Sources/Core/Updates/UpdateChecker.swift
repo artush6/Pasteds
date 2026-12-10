@@ -122,7 +122,7 @@ final class UpdateChecker: ObservableObject {
         }
     }
 
-    // MARK: Pure helpers (covered by Tests/UpdateTests.swift)
+    // MARK: Pure helpers (covered by Tests/Updates/UpdateTests.swift)
 
     nonisolated static func version(fromPlist data: Data) -> String? {
         let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]

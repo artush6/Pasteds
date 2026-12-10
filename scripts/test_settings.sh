@@ -4,9 +4,9 @@ cd "$(dirname "$0")/.."
 TEST_DIR=$(mktemp -d "${TMPDIR:-/tmp}/pastel-settings-tests.XXXXXX")
 trap 'rm -rf "$TEST_DIR"' EXIT
 swiftc -swift-version 5 -module-cache-path "$TEST_DIR/ModuleCache" \
-  Sources/AppSettings.swift Tests/AppSettingsTests.swift -o "$TEST_DIR/AppSettingsTests"
+  Sources/Core/Preferences/*.swift Tests/Preferences/AppSettingsTests.swift -o "$TEST_DIR/AppSettingsTests"
 "$TEST_DIR/AppSettingsTests"
 swiftc -swift-version 5 -module-cache-path "$TEST_DIR/ModuleCache" \
-  Sources/ClipStore.swift Sources/AppSettings.swift Sources/PasteboardWatcher.swift \
-  Tests/CaptureSettingsTests.swift -o "$TEST_DIR/CaptureSettingsTests"
+  Sources/Core/History/*.swift Sources/Core/Preferences/*.swift Sources/Platform/PasteboardWatcher.swift \
+  Tests/Preferences/CaptureSettingsTests.swift -o "$TEST_DIR/CaptureSettingsTests"
 "$TEST_DIR/CaptureSettingsTests"

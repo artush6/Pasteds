@@ -18,7 +18,7 @@ for arch in $ARCHS; do
   swiftc -O -swift-version 5 \
     -module-cache-path "$BUILD_CACHE/ModuleCache-$arch" \
     -target "$arch-apple-macos26.0" \
-    Sources/*.swift \
+    $(find Sources -name '*.swift' | sort) \
     -o "$BUILD_CACHE/Pasteds-$arch"
   SLICES+=("$BUILD_CACHE/Pasteds-$arch")
 done
