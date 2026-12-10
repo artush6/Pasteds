@@ -9,6 +9,8 @@ final class UIState: ObservableObject {
     @Published var groupID: UUID?
     @Published var isEditingGroup = false
     @Published var searchFocusRequest = UUID()
+    /// Changed each time the shelf opens, so the clip row starts at its beginning.
+    @Published var scrollToStartRequest = UUID()
     @Published var selectedIDs: Set<UUID> = []
     @Published var hasExplicitSelection = false
     @Published var selectionAnchorID: UUID?

@@ -22,6 +22,7 @@ struct BarView: View {
     @State private var editingGroup: ClipGroup?
     @State private var pendingClips: [Clip] = []
     @State private var multiSelecting = false
+    @State private var scrollPosition = ScrollPosition(idType: UUID.self)
 
     private var items: [Clip] {
         store.clips(in: ui.groupID).filter {
@@ -264,13 +265,15 @@ struct BarView: View {
                 .accessibilityLabel("Clipboard clips")
                 .padding(.horizontal, 26).padding(.top, 14).padding(.bottom, 12)
             }
+            .scrollPosition($scrollPosition)
             .onChange(of: ui.selection) { _, index in
                 guard items.indices.contains(index) else { return }
                 withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.32)) { proxy.scrollTo(items[index].id, anchor: .center) }
             }
-            .onChange(of: items.map(\.id)) { _, _ in
-                if let first = items.first { proxy.scrollTo(first.id, anchor: .leading) }
-            }
+            // Back to the very start, margin included. Anchoring the first card to the
+            // leading edge instead would hide the row's left padding.
+            .onChange(of: items.map(\.id)) { _, _ in scrollPosition.scrollTo(edge: .leading) }
+            .onChange(of: ui.scrollToStartRequest) { _, _ in scrollPosition.scrollTo(edge: .leading) }
         }
     }
 

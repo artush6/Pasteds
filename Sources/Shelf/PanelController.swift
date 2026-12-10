@@ -108,6 +108,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         ui.query = ""
         ui.filter = nil
         ui.resetSelection(in: visibleClips)
+        ui.scrollToStartRequest = UUID()
         ui.isEditingGroup = false
         if let id = ui.groupID, !store.groups.contains(where: { $0.id == id }) { ui.groupID = nil }
         isHiding = false
