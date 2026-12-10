@@ -10,15 +10,15 @@ struct UpdateRow: View {
         case .available(let version) where updates.downloadStarted:
             SettingRow("Pasteds \(version) is downloading", detail: "Quit Pasteds, open Pasteds.dmg, and drag it into Applications.") {
                 HStack(spacing: 8) {
-                    Button("Download Again", action: updates.download).buttonStyle(PastelButtonStyle())
-                    Button("Quit Pasteds") { NSApp.terminate(nil) }.buttonStyle(PastelButtonStyle(prominent: true))
+                    Button("Download Again", action: updates.download).buttonStyle(SettingsButtonStyle())
+                    Button("Quit Pasteds") { NSApp.terminate(nil) }.buttonStyle(SettingsButtonStyle(prominent: true))
                 }
             }
         case .available(let version):
             SettingRow("Pasteds \(version) is available", detail: "You have \(updates.currentVersion).") {
                 HStack(spacing: 8) {
-                    Button("What’s New", action: updates.openReleaseNotes).buttonStyle(PastelButtonStyle())
-                    Button("Download", action: updates.download).buttonStyle(PastelButtonStyle(prominent: true))
+                    Button("What’s New", action: updates.openReleaseNotes).buttonStyle(SettingsButtonStyle())
+                    Button("Download", action: updates.download).buttonStyle(SettingsButtonStyle(prominent: true))
                 }
             }
         case .checking:
@@ -27,12 +27,12 @@ struct UpdateRow: View {
             }
         case .failed(let message):
             SettingRow("Couldn’t check for updates", detail: message) {
-                Button("Try Again", action: updates.checkNow).buttonStyle(PastelButtonStyle())
+                Button("Try Again", action: updates.checkNow).buttonStyle(SettingsButtonStyle())
             }
         case .upToDate, .idle:
             SettingRow(updates.state == .upToDate ? "Pasteds is up to date" : "Updates",
                        detail: lastCheckedText) {
-                Button("Check Now", action: updates.checkNow).buttonStyle(PastelButtonStyle())
+                Button("Check Now", action: updates.checkNow).buttonStyle(SettingsButtonStyle())
             }
         }
     }

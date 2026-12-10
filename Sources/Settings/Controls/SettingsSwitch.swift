@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// A switch that lights up orange, with a soft glow, when on.
-struct PastelSwitch: ToggleStyle {
+struct SettingsSwitch: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View { SwitchView(configuration: configuration) }
 
     private struct SwitchView: View {

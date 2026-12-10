@@ -39,9 +39,9 @@ final class UpdateChecker: ObservableObject {
     }
 
     private enum Keys {
-        static let automatic = "pastel.checkForUpdates"
-        static let lastChecked = "pastel.lastUpdateCheck"
-        static let latestSeen = "pastel.latestVersionSeen"
+        static let automatic = PreferenceKeys.checkForUpdates
+        static let lastChecked = PreferenceKeys.lastUpdateCheck
+        static let latestSeen = PreferenceKeys.latestVersionSeen
     }
     private static let interval: TimeInterval = 24 * 60 * 60
     private let defaults: UserDefaults
@@ -52,6 +52,7 @@ final class UpdateChecker: ObservableObject {
          currentVersion: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0") {
         self.defaults = defaults
         self.currentVersion = currentVersion
+        PreferenceKeys.migrate(defaults)
         checksAutomatically = defaults.object(forKey: Keys.automatic) as? Bool ?? true
         lastChecked = defaults.object(forKey: Keys.lastChecked) as? Date
         // Remember a version found earlier, so the offer survives a relaunch without a new request.

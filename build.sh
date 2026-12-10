@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 
 APP=build/Pasteds.app
 [ -f Resources/AppIcon.icns ] || ./scripts/make_icon.sh
-BUILD_CACHE=$(mktemp -d "${TMPDIR:-/tmp}/pastel-build.XXXXXX")
+BUILD_CACHE=$(mktemp -d "${TMPDIR:-/tmp}/pasteds-build.XXXXXX")
 trap 'rm -rf "$BUILD_CACHE"' EXIT
 
 rm -rf "$APP"

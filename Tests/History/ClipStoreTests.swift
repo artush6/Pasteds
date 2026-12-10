@@ -8,7 +8,7 @@ private struct CheckFailure: Error, CustomStringConvertible {
 struct ClipStoreTests {
     @MainActor
     static func main() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("PastelStoreTests-\(UUID().uuidString)")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("PastedsStoreTests-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         try migrationAndGroups(at: root.appendingPathComponent("migration"))

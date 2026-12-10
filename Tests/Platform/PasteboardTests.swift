@@ -5,7 +5,7 @@ import AppKit
 struct PasteboardTests {
     @MainActor static func main() throws {
         _ = NSApplication.shared
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("PastelPasteTests-" + UUID().uuidString)
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("PastedsPasteTests-" + UUID().uuidString)
         let store = ClipStore(baseURL: directory)
         let board = NSPasteboard.withUniqueName()
         defer {

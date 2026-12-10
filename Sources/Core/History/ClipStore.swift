@@ -14,7 +14,7 @@ final class ClipStore: ObservableObject {
     let baseURL: URL
     let imagesURL: URL
     private let dbURL: URL
-    private let ioQueue = DispatchQueue(label: "pastel.io", qos: .utility)
+    private let ioQueue = DispatchQueue(label: "pasteds.io", qos: .utility)
 
     private struct Snapshot: Codable {
         var version = 2

@@ -1,0 +1,24 @@
+import Foundation
+
+/// Every key Pasteds stores in UserDefaults, in one place.
+enum PreferenceKeys {
+    static let appearance = "pasteds.appearance"
+    static let pauseCapture = "pasteds.pauseCapture"
+    static let pasteSeparator = "pasteds.pasteSeparator"
+    static let checkForUpdates = "pasteds.checkForUpdates"
+    static let lastUpdateCheck = "pasteds.lastUpdateCheck"
+    static let latestVersionSeen = "pasteds.latestVersionSeen"
+
+    private static let all = [appearance, pauseCapture, pasteSeparator, checkForUpdates, lastUpdateCheck, latestVersionSeen]
+
+    /// Before the rename every key began with "pastel.". Moves each old value to its
+    /// new key so updating keeps people's settings. Safe to call any number of times.
+    static func migrate(_ defaults: UserDefaults) {
+        for key in all {
+            let old = "pastel." + key.dropFirst("pasteds.".count)
+            guard let value = defaults.object(forKey: old) else { continue }
+            if defaults.object(forKey: key) == nil { defaults.set(value, forKey: key) }
+            defaults.removeObject(forKey: old)
+        }
+    }
+}

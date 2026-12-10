@@ -4,7 +4,7 @@ import SwiftUI
 /// The orange from the website: `--accent` (#c2410c) for text, `--accent-bright` (#f26b2a) for fills.
 enum Accent {
     /// Readable orange for text and icons: deep in light mode, lifted in dark mode.
-    static let text = Color(nsColor: NSColor(name: "PastelAccentText") { appearance in
+    static let text = Color(nsColor: NSColor(name: "PastedsAccentText") { appearance in
         appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
             ? NSColor(srgbRed: 1.0, green: 0.56, blue: 0.33, alpha: 1)
             : NSColor(srgbRed: 0.761, green: 0.255, blue: 0.047, alpha: 1)

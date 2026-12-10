@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// "pastel." with the orange full stop, as on the website.
+/// "Pasteds." with the orange full stop, as on the website.
 struct Wordmark: View {
     var size: CGFloat = 17
     var body: some View {

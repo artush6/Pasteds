@@ -30,7 +30,7 @@ struct KeyboardTests {
             exit(78)
         }
         let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("PastelKeyboardTests-" + UUID().uuidString)
+            .appendingPathComponent("PastedsKeyboardTests-" + UUID().uuidString)
         let store = ClipStore(baseURL: directory)
         defer {
             store.flushPendingWrites()
@@ -41,7 +41,7 @@ struct KeyboardTests {
         }
         let controller = PanelController(store: store, watcher: PasteboardWatcher(store: store))
         controller.show()
-        let panel = app.windows.compactMap { $0 as? PastelPanel }.first!
+        let panel = app.windows.compactMap { $0 as? ShelfPanel }.first!
         let probe = KeyboardProbeView(frame: panel.contentView!.bounds)
         panel.contentView = probe
         let alertPath = AlertPathProbe()

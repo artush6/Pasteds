@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-let pastelClipType = "app.pastel.clip-id"
+let clipDragType = "app.pasteds.clip-id"
 private let ink = Color.primary
 struct BarView: View {
     @ObservedObject var store: ClipStore
@@ -244,7 +244,7 @@ struct BarView: View {
                             .onDrag {
                                 let ids = contextSelection(for: clip).map(\.id)
                                 let data = (try? JSONEncoder().encode(ids)) ?? Data()
-                                return NSItemProvider(item: data as NSData, typeIdentifier: pastelClipType)
+                                return NSItemProvider(item: data as NSData, typeIdentifier: clipDragType)
                             }
                             .contextMenu { clipMenu(clip) }
                             .accessibilityElement(children: .ignore)

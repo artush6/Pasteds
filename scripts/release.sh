@@ -15,7 +15,7 @@ PUBLISH=false
 VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Resources/Info.plist)
 APP=build/Pasteds.app
 DMG=build/Pasteds.dmg
-WORK=$(mktemp -d "${TMPDIR:-/tmp}/pastel-release.XXXXXX")
+WORK=$(mktemp -d "${TMPDIR:-/tmp}/pasteds-release.XXXXXX")
 MOUNT=""
 cleanup() {
   [ -n "$MOUNT" ] && hdiutil detach "$MOUNT" -quiet -force 2>/dev/null || true

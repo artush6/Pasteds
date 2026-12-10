@@ -24,7 +24,7 @@ struct SettingsView: View {
 
                 section("02 — Clipboard") {
                     SettingRow("Pause capture", detail: "Saved clips remain available.") {
-                        Toggle("Pause capture", isOn: $settings.pauseCapture).toggleStyle(PastelSwitch())
+                        Toggle("Pause capture", isOn: $settings.pauseCapture).toggleStyle(SettingsSwitch())
                     }
                     Hairline()
                     SettingRow("Separate pasted text", detail: "Between selected text clips.") {
@@ -33,7 +33,7 @@ struct SettingsView: View {
                     }
                     Hairline()
                     SettingRow("History", detail: "Clips saved to groups are kept.") {
-                        Button("Clear History…", action: controller.clearHistory).buttonStyle(PastelButtonStyle())
+                        Button("Clear History…", action: controller.clearHistory).buttonStyle(SettingsButtonStyle())
                     }
                 }
 
@@ -43,12 +43,12 @@ struct SettingsView: View {
                                    ? "Finish enabling Pasteds in Login Items." : "Keep the shelf ready after you sign in.") {
                             if controller.loginNeedsApproval {
                                 Button("Open Login Items…", action: controller.openLoginItems)
-                                    .buttonStyle(PastelButtonStyle(prominent: true))
+                                    .buttonStyle(SettingsButtonStyle(prominent: true))
                             } else {
                                 Toggle("Open at Login", isOn: Binding(
                                     get: { controller.loginEnabled }, set: controller.setLaunchAtLogin
                                 ))
-                                .toggleStyle(PastelSwitch())
+                                .toggleStyle(SettingsSwitch())
                             }
                         }
                         Hairline()
@@ -65,11 +65,11 @@ struct SettingsView: View {
                                         .font(.system(size: 13)).foregroundStyle(Accent.bright)
                                         .accessibilityLabel("Allowed")
                                     Button("Manage…", action: controller.openAccessibility)
-                                        .buttonStyle(PastelButtonStyle())
+                                        .buttonStyle(SettingsButtonStyle())
                                 }
                             } else {
                                 Button("Allow…", action: controller.openAccessibility)
-                                    .buttonStyle(PastelButtonStyle(prominent: true))
+                                    .buttonStyle(SettingsButtonStyle(prominent: true))
                             }
                         }
                     }
@@ -85,7 +85,7 @@ struct SettingsView: View {
                     Hairline()
                     SettingRow("Check automatically", detail: "Looks at GitHub once a day. Nothing installs on its own.") {
                         Toggle("Check for updates automatically", isOn: $updates.checksAutomatically)
-                            .toggleStyle(PastelSwitch())
+                            .toggleStyle(SettingsSwitch())
                     }
                 }
             }

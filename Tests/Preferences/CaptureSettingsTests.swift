@@ -3,7 +3,7 @@ import AppKit
 @main
 struct CaptureSettingsTests {
     @MainActor static func main() {
-        let suite = "PastelCaptureSettingsTests-" + UUID().uuidString
+        let suite = "PastedsCaptureSettingsTests-" + UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!
         let settings = AppSettings(defaults: defaults, appliesAppearance: false)
         settings.pauseCapture = true

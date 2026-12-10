@@ -30,13 +30,13 @@ Sources/
   App/                 Entry point (main.swift) and AppDelegate: menus, status item, launch wiring
   Core/                Logic and data. No SwiftUI. Compiled alone by the tests
     History/           Clip model, ClipStore (history.json + images on disk), ThumbnailCache
-    Preferences/       AppSettings (UserDefaults) and its option enums
+    Preferences/       AppSettings (UserDefaults), PreferenceKeys (every stored key + the pastel.* migration), option enums
     Updates/           UpdateChecker: reads the latest version from GitHub, never installs
   Platform/            macOS integrations behind small types: HotKey (Carbon), Paster (pasteboard
                        writes, ⌘V keystroke, Accessibility), PasteboardWatcher, AppMeta (app icons)
   Brand/               Accent colors, app Mark, Wordmark: shared by Shelf and Settings
   Shelf/               The clipboard panel feature: PanelController (+Input for keys and clicks),
-                       PastelPanel window, UIState, BarView and its subviews
+                       ShelfPanel window, UIState, BarView and its subviews
   Settings/            Settings window: SettingsController, SettingsView, UpdateRow
     Controls/          Settings-only controls (rows, switch, button style, segments, keycaps)
 Tests/                 Mirrors Sources/ by feature; one executable per *Tests.swift
@@ -69,7 +69,10 @@ docs/                  Screenshots used by README
   - `///` doc comments that explain *why*.
   - `// MARK:` sections inside larger types.
 - Log with `NSLog("Pasteds: …")`. User-facing text says "Pasteds".
-- Don't rename the internal "Pastel" identifiers. These include `PastelPanel`, the `pastel.*` UserDefaults keys, the `pastel.io` queue and the `app.pastel.clip-id` drag type. The stored keys hold people's preferences.
+- The app used to be called Pastel. New code says Pasteds everywhere. What still says Pastel is deliberate:
+  - The bundle identifier `app.pastel.Pastel`. Changing it would reset preferences, the Accessibility grant and the login item for everyone who updates.
+  - The migrations that carry old installs over: the `Pastel` history folder (`ClipStore`), the `pastel.*` preference keys (`PreferenceKeys.migrate`), and quitting or removing `Pastel.app` in `build.sh`.
+- Every UserDefaults key lives in `PreferenceKeys` with the `pasteds.` prefix. Renaming a key means adding a migration, because stored keys hold people's preferences.
 - `Resources/Info.plist` must stay at that path. Installed copies check for updates by reading `…/main/Resources/Info.plist` on GitHub (`UpdateChecker.manifestURL`).
 - Code is compiled in Swift 5 language mode (`-swift-version 5`) by the Swift 6 compiler.
 

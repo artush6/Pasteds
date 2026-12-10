@@ -10,23 +10,24 @@ final class AppSettings: ObservableObject {
 
     @Published var theme: AppTheme {
         didSet {
-            defaults.set(theme.rawValue, forKey: "pastel.appearance")
+            defaults.set(theme.rawValue, forKey: PreferenceKeys.appearance)
             applyAppearance()
         }
     }
     @Published var pauseCapture: Bool {
-        didSet { defaults.set(pauseCapture, forKey: "pastel.pauseCapture") }
+        didSet { defaults.set(pauseCapture, forKey: PreferenceKeys.pauseCapture) }
     }
     @Published var pasteSeparator: PasteSeparator {
-        didSet { defaults.set(pasteSeparator.rawValue, forKey: "pastel.pasteSeparator") }
+        didSet { defaults.set(pasteSeparator.rawValue, forKey: PreferenceKeys.pasteSeparator) }
     }
 
     init(defaults: UserDefaults = .standard, appliesAppearance: Bool = true) {
         self.defaults = defaults
         self.appliesAppearance = appliesAppearance
-        theme = AppTheme(rawValue: defaults.string(forKey: "pastel.appearance") ?? "") ?? .system
-        pauseCapture = defaults.bool(forKey: "pastel.pauseCapture")
-        pasteSeparator = PasteSeparator(rawValue: defaults.string(forKey: "pastel.pasteSeparator") ?? "") ?? .newline
+        PreferenceKeys.migrate(defaults)
+        theme = AppTheme(rawValue: defaults.string(forKey: PreferenceKeys.appearance) ?? "") ?? .system
+        pauseCapture = defaults.bool(forKey: PreferenceKeys.pauseCapture)
+        pasteSeparator = PasteSeparator(rawValue: defaults.string(forKey: PreferenceKeys.pasteSeparator) ?? "") ?? .newline
     }
 
     func applyAppearance() {

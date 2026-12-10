@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-TEST_DIR=$(mktemp -d "${TMPDIR:-/tmp}/pastel-settings-tests.XXXXXX")
+TEST_DIR=$(mktemp -d "${TMPDIR:-/tmp}/pasteds-settings-tests.XXXXXX")
 trap 'rm -rf "$TEST_DIR"' EXIT
 swiftc -swift-version 5 -module-cache-path "$TEST_DIR/ModuleCache" \
   Sources/Core/Preferences/*.swift Tests/Preferences/AppSettingsTests.swift -o "$TEST_DIR/AppSettingsTests"

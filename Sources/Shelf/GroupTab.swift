@@ -24,9 +24,9 @@ struct GroupTab: View {
         }
         .buttonStyle(.plain).onHover { hovering = $0 }
         .accessibilityAddTraits(selected ? [.isSelected] : [])
-        .onDrop(of: [pastelClipType], isTargeted: $targeted) { providers in
+        .onDrop(of: [clipDragType], isTargeted: $targeted) { providers in
             guard let callback = onDropClips, let provider = providers.first else { return false }
-            _ = provider.loadDataRepresentation(forTypeIdentifier: pastelClipType) { data, _ in
+            _ = provider.loadDataRepresentation(forTypeIdentifier: clipDragType) { data, _ in
                 guard let data else { return }
                 if let ids = try? JSONDecoder().decode([UUID].self, from: data) {
                     DispatchQueue.main.async { callback(ids) }

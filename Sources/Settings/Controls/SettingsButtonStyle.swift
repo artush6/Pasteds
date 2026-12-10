@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Buttons in the website's shape: soft wash by default, orange for the one action that matters.
-struct PastelButtonStyle: ButtonStyle {
+struct SettingsButtonStyle: ButtonStyle {
     var prominent = false
     func makeBody(configuration: Configuration) -> some View {
         StyledButton(configuration: configuration, prominent: prominent)

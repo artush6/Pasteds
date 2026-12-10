@@ -7,7 +7,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     let store: ClipStore
     private let watcher: PasteboardWatcher
     let ui = UIState()
-    private(set) var panel: PastelPanel!
+    private(set) var panel: ShelfPanel!
     var keyMonitor: Any?
     var localClickMonitor: Any?
     var globalClickMonitor: Any?
@@ -54,7 +54,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     }
 
     private func buildPanel() {
-        let panel = PastelPanel(contentRect: NSRect(x: 0, y: 0, width: 1200, height: barHeight),
+        let panel = ShelfPanel(contentRect: NSRect(x: 0, y: 0, width: 1200, height: barHeight),
                                 styleMask: [.nonactivatingPanel, .borderless, .fullSizeContentView],
                                 backing: .buffered, defer: false)
         panel.isFloatingPanel = true

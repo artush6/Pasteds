@@ -3,7 +3,7 @@ import AppKit
 @main
 struct AppSettingsTests {
     @MainActor static func main() {
-        let suite = "PastelSettingsTests-" + UUID().uuidString
+        let suite = "PastedsSettingsTests-" + UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let fresh = AppSettings(defaults: defaults, appliesAppearance: false)
@@ -22,12 +22,26 @@ struct AppSettingsTests {
         restored.pasteSeparator = .space
         let changed = AppSettings(defaults: defaults, appliesAppearance: false)
         precondition(changed.theme == .light && !changed.pauseCapture && changed.pasteSeparator.stringValue == " ")
-        defaults.set("unrecognized", forKey: "pastel.appearance")
-        defaults.set("unrecognized", forKey: "pastel.pasteSeparator")
+        defaults.set("unrecognized", forKey: PreferenceKeys.appearance)
+        defaults.set("unrecognized", forKey: PreferenceKeys.pasteSeparator)
         let repaired = AppSettings(defaults: defaults, appliesAppearance: false)
         precondition(repaired.theme == .system && repaired.pasteSeparator == .newline)
         precondition(AppTheme.light.appearanceName == .aqua && AppTheme.dark.appearanceName == .darkAqua)
         precondition(AppTheme.system.appearanceName == nil)
-        print("PASS: preference defaults, roundtrip persistence, invalid-value fallback, theme mappings, and paste separators")
+
+        // Settings saved before the rename, under "pastel." keys, survive the update once.
+        let legacySuite = "PastedsLegacySettingsTests-" + UUID().uuidString
+        let legacy = UserDefaults(suiteName: legacySuite)!
+        defer { legacy.removePersistentDomain(forName: legacySuite) }
+        legacy.set("dark", forKey: "pastel.appearance")
+        legacy.set(true, forKey: "pastel.pauseCapture")
+        legacy.set(PasteSeparator.space.rawValue, forKey: "pastel.pasteSeparator")
+        let migrated = AppSettings(defaults: legacy, appliesAppearance: false)
+        precondition(migrated.theme == .dark && migrated.pauseCapture && migrated.pasteSeparator == .space)
+        precondition(legacy.object(forKey: "pastel.appearance") == nil, "old keys are removed after moving")
+        // A value already saved under the new key wins over a stale old one.
+        legacy.set("light", forKey: "pastel.appearance")
+        precondition(AppSettings(defaults: legacy, appliesAppearance: false).theme == .dark)
+        print("PASS: preference defaults, roundtrip persistence, invalid-value fallback, theme mappings, paste separators, and legacy key migration")
     }
 }
