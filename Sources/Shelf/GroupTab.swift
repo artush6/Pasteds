@@ -5,7 +5,7 @@ struct GroupTab: View {
     let symbol: String
     let color: Color
     let selected: Bool
-    var onDropClips: (([UUID]) -> Void)?
+    var onDropClips: (@MainActor ([UUID]) -> Void)?
     let action: () -> Void
     @State private var targeted = false
     @State private var hovering = false
@@ -25,16 +25,8 @@ struct GroupTab: View {
         .buttonStyle(.plain).onHover { hovering = $0 }
         .accessibilityAddTraits(selected ? [.isSelected] : [])
         .onDrop(of: [clipDragType], isTargeted: $targeted) { providers in
-            guard let callback = onDropClips, let provider = providers.first else { return false }
-            _ = provider.loadDataRepresentation(forTypeIdentifier: clipDragType) { data, _ in
-                guard let data else { return }
-                if let ids = try? JSONDecoder().decode([UUID].self, from: data) {
-                    DispatchQueue.main.async { callback(ids) }
-                } else if let string = String(data: data, encoding: .utf8), let id = UUID(uuidString: string) {
-                    DispatchQueue.main.async { callback([id]) }
-                }
-            }
-            return true
+            guard let onDropClips else { return false }
+            return ClipDrop.loadIDs(from: providers, received: onDropClips)
         }
     }
 }

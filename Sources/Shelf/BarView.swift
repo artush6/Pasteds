@@ -160,7 +160,14 @@ struct BarView: View {
                         Image(systemName: "plus").font(.system(size: 12, weight: .medium))
                             .frame(width: 28, height: 29).foregroundStyle(.secondary)
                     }
-                    .buttonStyle(.plain).help("Create a group").accessibilityLabel("Create a group")
+                    .buttonStyle(.plain).help("Create a group. Drop clips here to start one with them.")
+                    .accessibilityLabel("Create a group")
+                    .onDrop(of: [clipDragType], isTargeted: nil) { providers in
+                        ClipDrop.loadIDs(from: providers) { ids in
+                            let dropped = ids.compactMap { id in store.clips.first { $0.id == id } }
+                            if !dropped.isEmpty { openEditor(nil, saving: dropped) }
+                        }
+                    }
                     .popover(isPresented: $editorPresented, arrowEdge: .top) {
                         GroupEditor(group: editingGroup, onCancel: { editorPresented = false }) { name, color in
                             if let group = editingGroup {

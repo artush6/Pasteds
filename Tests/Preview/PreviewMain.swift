@@ -14,7 +14,7 @@ final class PreviewDelegate: NSObject, NSApplicationDelegate {
         else { panel?.show(); applyStateArgument() }
     }
 
-    /// `--state=group|multi|search` opens the shelf in that state, for screenshots.
+    /// `--state=group|multi|search|preview` opens the shelf in that state, for screenshots.
     private func applyStateArgument() {
         guard let panel, let state = CommandLine.arguments.first(where: { $0.hasPrefix("--state=") })?.dropFirst(8) else { return }
         switch state {
@@ -26,6 +26,9 @@ final class PreviewDelegate: NSObject, NSApplicationDelegate {
             panel.ui.select(0, in: items)
             panel.ui.select(2, in: items, modifiers: .command)
             panel.ui.select(3, in: items, modifiers: .command)
+        case "preview":
+            panel.ui.select(1, in: panel.visibleClips)
+            panel.ui.isPreviewing = true
         case "search":
             panel.ui.query = "notes"
             panel.ui.resetSelection(in: panel.visibleClips)

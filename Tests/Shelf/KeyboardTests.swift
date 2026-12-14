@@ -202,6 +202,18 @@ struct KeyboardTests {
         precondition(editor.selectedRange().location == 4, "Group name editing bypasses card navigation")
         controller.ui.isEditingGroup = false
         controller.hide(animated: false)
-        print("PASS: ID-based multi-selection/ranges/filter prune, Cmd-A/Shift-arrow, silent navigation, native text editing, preview toggling, and context-menu tracking")
+
+        // Dragging clips: group tabs read their IDs, other apps read real text.
+        let dragged = Array(store.clips.prefix(2))
+        let provider = ClipDragItem.provider(for: dragged, store: store, separator: " ")
+        precondition(provider.hasItemConformingToTypeIdentifier("public.utf8-plain-text"), "Other apps get plain text")
+        var dropped: [UUID]?
+        precondition(ClipDrop.loadIDs(from: [provider]) { dropped = $0 })
+        let deadline = Date().addingTimeInterval(2)
+        while dropped == nil && Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+        precondition(dropped == dragged.map(\.id), "A drop onto a group receives every dragged clip, in order")
+        precondition(!ClipDrop.loadIDs(from: [NSItemProvider(object: "outside text" as NSString)]) { _ in },
+                     "Text dragged in from other apps is not taken as clips")
+        print("PASS: ID-based multi-selection/ranges/filter prune, Cmd-A/Shift-arrow, silent navigation, native text editing, preview toggling, drag payloads for groups and apps, and context-menu tracking")
     }
 }
