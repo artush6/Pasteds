@@ -19,6 +19,10 @@ final class PanelController: NSObject, NSWindowDelegate {
     private var transition = 0
     private var destination: NSRunningApplication?
     private var displayID: CGDirectDisplayID?
+    /// Polls the mouse while a clip is dragged out (see PanelController+Drag).
+    var dragWatch: Timer?
+    /// The shelf is faded out of the way of a drag.
+    var isSteppedAside = false
 
     private let barHeight: CGFloat = 424
     private var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
@@ -73,7 +77,8 @@ final class PanelController: NSObject, NSWindowDelegate {
             paste: { [weak self] clips, plain in self?.paste(clips, plainText: plain) },
             copy: { [weak self] clips, plain in self?.copyOnly(clips, plainText: plain) },
             delete: { [weak self] clips in clips.forEach { self?.delete($0) } },
-            close: { [weak self] in self?.hide() }
+            close: { [weak self] in self?.hide() },
+            drag: { [weak self] clips in self?.beginDrag(clips) ?? NSItemProvider() }
         )
         let root = BarView(store: store, ui: ui, actions: actions)
         let host = NSHostingView(rootView: root)
@@ -174,7 +179,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         // Menus and popovers temporarily take key status. Give AppKit a turn to
         // announce menu tracking before deciding this was an outside interaction.
         DispatchQueue.main.async { [weak self] in
-            guard let self, !self.panel.isKeyWindow,
+            guard let self, !self.panel.isKeyWindow, !self.isSteppedAside,
                   !self.ui.isEditingGroup, !self.isTrackingMenu else { return }
             self.hide()
         }

@@ -237,11 +237,7 @@ struct BarView: View {
                                 ui.pasteError = nil
                                 searchFocused = false
                             })
-                            .onDrag {
-                                let ids = contextSelection(for: clip).map(\.id)
-                                let data = (try? JSONEncoder().encode(ids)) ?? Data()
-                                return NSItemProvider(item: data as NSData, typeIdentifier: clipDragType)
-                            }
+                            .onDrag { actions.drag(contextSelection(for: clip)) }
                             .contextMenu {
                                 ClipMenu(clip: clip, selection: contextSelection(for: clip), store: store,
                                          activeGroup: activeGroup, actions: actions,

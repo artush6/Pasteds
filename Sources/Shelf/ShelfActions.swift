@@ -1,4 +1,6 @@
 /// What the shelf's views can ask its controller to do. One value instead of a growing list of closures.
+import Foundation
+
 struct ShelfActions {
     /// Pastes clips into the app that was in front. `plainText` drops formatting.
     var paste: (_ clips: [Clip], _ plainText: Bool) -> Void
@@ -6,4 +8,6 @@ struct ShelfActions {
     var copy: (_ clips: [Clip], _ plainText: Bool) -> Void
     var delete: ([Clip]) -> Void
     var close: () -> Void
+    /// Starts dragging clips out of the shelf and returns what they carry.
+    var drag: ([Clip]) -> NSItemProvider
 }
