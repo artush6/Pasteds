@@ -83,8 +83,7 @@ final class PasteboardWatcher {
         if let string = pasteboard.string(forType: .string),
            !string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines)
-            let isLink = !trimmed.contains(where: \.isWhitespace)
-                && (URL(string: trimmed)?.scheme.map { ["http", "https"].contains($0.lowercased()) } ?? false)
+            let isLink = ClipKind.detect(trimmed) == .link
             let hash = "t:" + ClipStore.digest(string)
             if store.bump(hash: hash, appName: appName, bundleID: bundleID) { return }
             var clip = make(isLink ? .link : .text, hash: hash)

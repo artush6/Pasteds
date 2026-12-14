@@ -238,6 +238,12 @@ struct BarView: View {
                                 searchFocused = false
                             })
                             .onDrag { actions.drag(contextSelection(for: clip)) }
+                            .popover(isPresented: editorBinding(for: clip), arrowEdge: .top) {
+                                ClipEditor(text: clip.text ?? "", onCancel: { ui.editingClipID = nil }) { text in
+                                    store.updateText(of: clip, to: text)
+                                    ui.editingClipID = nil
+                                }
+                            }
                             .contextMenu {
                                 ClipMenu(clip: clip, selection: contextSelection(for: clip), store: store,
                                          activeGroup: activeGroup, actions: actions,
@@ -272,6 +278,11 @@ struct BarView: View {
             .onChange(of: items.map(\.id)) { _, _ in scrollPosition.scrollTo(edge: .leading) }
             .onChange(of: ui.scrollToStartRequest) { _, _ in scrollPosition.scrollTo(edge: .leading) }
         }
+    }
+
+    private func editorBinding(for clip: Clip) -> Binding<Bool> {
+        Binding(get: { ui.editingClipID == clip.id },
+                set: { if !$0, ui.editingClipID == clip.id { ui.editingClipID = nil } })
     }
 
     private func contextSelection(for clip: Clip) -> [Clip] {

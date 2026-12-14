@@ -31,6 +31,7 @@ extension PanelController {
 
     private func stepAside() {
         isSteppedAside = true
+        ui.isPreviewing = false
         panel.ignoresMouseEvents = true
         fade(to: 0, duration: 0.16)
     }

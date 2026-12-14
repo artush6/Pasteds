@@ -105,6 +105,22 @@ final class ClipStore: ObservableObject {
         save()
     }
 
+    /// Replaces a text clip's content. Its formatting no longer matches, so the formatted copy is dropped.
+    func updateText(of clip: Clip, to text: String) {
+        guard let index = clips.firstIndex(where: { $0.id == clip.id }),
+              clips[index].kind == .text || clips[index].kind == .link,
+              !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        var edited = clips[index]
+        if let url = richTextURL(for: edited) { try? FileManager.default.removeItem(at: url) }
+        edited.richName = nil
+        edited.kind = ClipKind.detect(trimmed)
+        edited.text = edited.kind == .link ? trimmed : text
+        edited.hash = "t:" + Self.digest(text)
+        clips[index] = edited
+        save()
+    }
+
     /// Clear rolling history while keeping anything explicitly saved to a group.
     func clear() {
         let savedIDs = savedClipIDs

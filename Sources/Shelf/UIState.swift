@@ -8,6 +8,9 @@ final class UIState: ObservableObject {
     @Published var filter: ClipKind?
     @Published var groupID: UUID?
     @Published var isEditingGroup = false
+    /// The clip whose text is open in the editor.
+    @Published var editingClipID: UUID?
+    @Published var isPreviewing = false
     @Published var searchFocusRequest = UUID()
     /// Changed each time the shelf opens, so the clip row starts at its beginning.
     @Published var scrollToStartRequest = UUID()
@@ -15,6 +18,9 @@ final class UIState: ObservableObject {
     @Published var hasExplicitSelection = false
     @Published var selectionAnchorID: UUID?
     @Published var pasteError: String?
+
+    /// A popover editor is open: its fields get every key, and clicking it must not close the shelf.
+    var isEditing: Bool { isEditingGroup || editingClipID != nil }
 
     /// Visible order is also the order in which clips are combined on the clipboard.
     func selectedClips(in items: [Clip]) -> [Clip] {

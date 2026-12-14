@@ -14,14 +14,41 @@ struct ClipMenu: View {
     private var count: Int { selection.count }
     private var hasText: Bool { selection.contains { $0.kind == .text || $0.kind == .link } }
 
+    private var textClips: [Clip] { selection.filter { $0.kind == .text || $0.kind == .link } }
+
+    /// Transforms that would change at least one selected text clip.
+    private var availableTransforms: [TextTransform] {
+        TextTransform.allCases.filter { transform in
+            textClips.contains { transform.apply($0.text ?? "") != nil }
+        }
+    }
+
+    private func apply(_ transform: TextTransform) {
+        for clip in textClips {
+            if let result = transform.apply(clip.text ?? "") { store.updateText(of: clip, to: result) }
+        }
+    }
+
     var body: some View {
         Button(count > 1 ? "Paste \(count) Clips" : "Paste", systemImage: "arrow.turn.down.left") { actions.paste(selection, false) }
         if hasText {
             Button("Paste as Plain Text", systemImage: "textformat") { actions.paste(selection, true) }
         }
         Button(count > 1 ? "Copy \(count) Clips" : "Copy", systemImage: "doc.on.doc") { actions.copy(selection, false) }
+        Button("Quick Look", systemImage: "eye") { actions.preview(clip) }
         Button("Select All", action: onSelectAll)
         Divider()
+        if count == 1, clip.kind == .text || clip.kind == .link {
+            Button("Edit Text…", systemImage: "pencil") { actions.edit(clip) }
+        }
+        let transforms = availableTransforms
+        if !transforms.isEmpty {
+            Menu("Transform", systemImage: "wand.and.stars") {
+                ForEach(transforms) { transform in
+                    Button(transform.title) { apply(transform) }
+                }
+            }
+        }
         Menu("Save to Group", systemImage: "folder.badge.plus") {
             ForEach(store.groups) { group in
                 let saved = selection.allSatisfy { group.clipIDs.contains($0.id) }

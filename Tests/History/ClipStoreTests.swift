@@ -15,7 +15,7 @@ struct ClipStoreTests {
         try retention(at: root.appendingPathComponent("retention"))
         try retentionSettings(at: root.appendingPathComponent("retention-settings"))
         try renamedFolder(at: root.appendingPathComponent("rename"))
-        print("PASS: Pastel→Pasteds folder move, migration, group CRUD, membership persistence, pin retention, clear history, image and formatted-text cleanup, history limit and lifetime")
+        print("PASS: Pastel→Pasteds folder move, migration, group CRUD, membership persistence, pin retention, clear history, image and formatted-text cleanup, history limit and lifetime, editing")
     }
 
     /// History kept under the old name moves to "Pasteds" once, and an existing "Pasteds" folder wins.
@@ -152,5 +152,18 @@ struct ClipStoreTests {
         try check(store.clips.map(\.text) == ["newest", "old but saved"], "New copies follow the chosen limit")
         store.flushPendingWrites()
         try check(ClipStore(baseURL: root).clips.count == 2, "Trimmed history was not saved")
+
+        // Editing replaces the text, re-detects links, and drops formatting that no longer matches.
+        var rich = clip("Formatted note", daysAgo: 0)
+        rich.richName = "note.rtf"
+        let noteFile = store.richTextURL.appendingPathComponent("note.rtf")
+        try Data("{\\rtf1 note}".utf8).write(to: noteFile)
+        store.add(rich)
+        store.updateText(of: rich, to: "https://example.com/page")
+        let edited = store.clips.first { $0.id == rich.id }
+        try check(edited?.text == "https://example.com/page" && edited?.kind == .link, "Edited text becomes a link when it is one")
+        try check(edited?.richName == nil && !FileManager.default.fileExists(atPath: noteFile.path), "Editing drops formatting")
+        store.updateText(of: rich, to: "   ")
+        try check(store.clips.first { $0.id == rich.id }?.text == "https://example.com/page", "Blank edits are ignored")
     }
 }

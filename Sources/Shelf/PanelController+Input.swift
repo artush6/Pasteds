@@ -18,7 +18,7 @@ extension PanelController {
             nonisolated(unsafe) let event = event
             MainActor.assumeIsolated {
                 guard let self else { return }
-                if event.window !== self.panel && !self.ui.isEditingGroup && !self.isTrackingMenu { self.hide() }
+                if event.window !== self.panel && !self.ui.isEditing && !self.isTrackingMenu { self.hide() }
             }
             return event
         }
@@ -41,7 +41,7 @@ extension PanelController {
 
     private func handle(_ event: NSEvent) -> NSEvent? {
         // Naming groups must retain all native editing keys, including Return, Tab and shortcuts.
-        guard !ui.isEditingGroup, !isTrackingMenu, event.window === panel else { return event }
+        guard !ui.isEditing, !isTrackingMenu, event.window === panel else { return event }
         let items = visibleClips
         let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         let isTextEditing = event.window?.firstResponder is NSTextView
@@ -81,8 +81,14 @@ extension PanelController {
         }
 
         switch Int(event.keyCode) {
-        case 53: // Escape clears search, then dismisses the shelf.
-            if !ui.query.isEmpty {
+        case 49: // Space previews the selected clip, unless it is being typed into a search.
+            if !ui.query.isEmpty { break }
+            ui.isPreviewing.toggle()
+            return nil
+        case 53: // Escape closes the preview, clears search, then dismisses the shelf.
+            if ui.isPreviewing {
+                ui.isPreviewing = false
+            } else if !ui.query.isEmpty {
                 ui.query = ""
                 ui.resetSelection(in: visibleClips)
             } else if ui.selectedClips(in: items).count > 1 {

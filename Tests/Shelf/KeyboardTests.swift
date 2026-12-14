@@ -183,12 +183,25 @@ struct KeyboardTests {
         precondition(editor.selectedRange() == NSRange(location: 0, length: 5),
                      "Command-A must keep native select-all behavior in a nonempty search field")
         editor.setSelectedRange(NSRange(location: editor.string.count, length: 0))
-        controller.ui.isEditingGroup = true
         controller.ui.query = ""
+        editor.string = ""
+        panel.makeFirstResponder(probe)
+        send(49, " ")
+        precondition(controller.ui.isPreviewing, "Space opens the preview when nothing is being searched")
+        send(53, "\u{1b}")
+        precondition(!controller.ui.isPreviewing && panel.isVisible, "Esc closes the preview before the shelf")
+        controller.ui.query = "x"
+        send(49, " ")
+        precondition(!controller.ui.isPreviewing, "Space is typed into a search, not used for preview")
+        controller.ui.query = ""
+        panel.makeFirstResponder(textField)
+        editor.string = "Draft"
+        editor.setSelectedRange(NSRange(location: editor.string.count, length: 0))
+        controller.ui.isEditingGroup = true
         send(123, left)
         precondition(editor.selectedRange().location == 4, "Group name editing bypasses card navigation")
         controller.ui.isEditingGroup = false
         controller.hide(animated: false)
-        print("PASS: ID-based multi-selection/ranges/filter prune, Cmd-A/Shift-arrow, silent navigation, native text editing, and context-menu tracking")
+        print("PASS: ID-based multi-selection/ranges/filter prune, Cmd-A/Shift-arrow, silent navigation, native text editing, preview toggling, and context-menu tracking")
     }
 }

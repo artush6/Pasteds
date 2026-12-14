@@ -21,6 +21,14 @@ enum ClipKind: String, Codable, CaseIterable {
         }
     }
 
+    /// A single http(s) URL is a link; anything else is text.
+    static func detect(_ text: String) -> ClipKind {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let isLink = !trimmed.contains(where: \.isWhitespace)
+            && (URL(string: trimmed)?.scheme.map { ["http", "https"].contains($0.lowercased()) } ?? false)
+        return isLink ? .link : .text
+    }
+
     var symbol: String {
         switch self {
         case .text: "text.alignleft"

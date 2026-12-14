@@ -10,4 +10,8 @@ struct ShelfActions {
     var close: () -> Void
     /// Starts dragging clips out of the shelf and returns what they carry.
     var drag: ([Clip]) -> NSItemProvider
+    /// Opens the large preview on a clip.
+    var preview: (Clip) -> Void
+    /// Opens the text editor on a clip.
+    var edit: (Clip) -> Void
 }

@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 /// A nonactivating shelf: it can take keyboard input without replacing the paste destination.
@@ -19,6 +20,8 @@ final class PanelController: NSObject, NSWindowDelegate {
     private var transition = 0
     private var destination: NSRunningApplication?
     private var displayID: CGDirectDisplayID?
+    private var preview: PreviewController!
+    private var previewObserver: AnyCancellable?
     /// Polls the mouse while a clip is dragged out (see PanelController+Drag).
     var dragWatch: Timer?
     /// The shelf is faded out of the way of a drag.
@@ -32,6 +35,11 @@ final class PanelController: NSObject, NSWindowDelegate {
         self.watcher = watcher
         super.init()
         buildPanel()
+        preview = PreviewController(store: store, ui: ui) { [weak self] in self?.selectedClip }
+        previewObserver = ui.$isPreviewing.removeDuplicates().sink { [weak self] showing in
+            guard let self else { return }
+            if showing && self.selectedClip != nil { self.preview.show(above: self.panel.frame) } else { self.preview.hide() }
+        }
         let notifications = NotificationCenter.default
         menuObservers = [
             notifications.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main) { [weak self] _ in
@@ -57,6 +65,12 @@ final class PanelController: NSObject, NSWindowDelegate {
         }
     }
 
+    /// The clip the keyboard cursor is on.
+    var selectedClip: Clip? {
+        let items = visibleClips
+        return items.indices.contains(ui.selection) ? items[ui.selection] : nil
+    }
+
     private func buildPanel() {
         let panel = ShelfPanel(contentRect: NSRect(x: 0, y: 0, width: 1200, height: barHeight),
                                 styleMask: [.nonactivatingPanel, .borderless, .fullSizeContentView],
@@ -78,7 +92,9 @@ final class PanelController: NSObject, NSWindowDelegate {
             copy: { [weak self] clips, plain in self?.copyOnly(clips, plainText: plain) },
             delete: { [weak self] clips in clips.forEach { self?.delete($0) } },
             close: { [weak self] in self?.hide() },
-            drag: { [weak self] clips in self?.beginDrag(clips) ?? NSItemProvider() }
+            drag: { [weak self] clips in self?.beginDrag(clips) ?? NSItemProvider() },
+            preview: { [weak self] clip in self?.showPreview(of: clip) },
+            edit: { [weak self] clip in self?.ui.editingClipID = clip.id }
         )
         let root = BarView(store: store, ui: ui, actions: actions)
         let host = NSHostingView(rootView: root)
@@ -114,6 +130,8 @@ final class PanelController: NSObject, NSWindowDelegate {
         ui.resetSelection(in: visibleClips)
         ui.scrollToStartRequest = UUID()
         ui.isEditingGroup = false
+        ui.editingClipID = nil
+        ui.isPreviewing = false
         if let id = ui.groupID, !store.groups.contains(where: { $0.id == id }) { ui.groupID = nil }
         isHiding = false
         transition += 1
@@ -139,6 +157,8 @@ final class PanelController: NSObject, NSWindowDelegate {
         let currentTransition = transition
         removeMonitors()
         ui.isEditingGroup = false
+        ui.editingClipID = nil
+        ui.isPreviewing = false
         guard animated && !reduceMotion else {
             isHiding = false
             panel.orderOut(nil)
@@ -180,7 +200,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         // announce menu tracking before deciding this was an outside interaction.
         DispatchQueue.main.async { [weak self] in
             guard let self, !self.panel.isKeyWindow, !self.isSteppedAside,
-                  !self.ui.isEditingGroup, !self.isTrackingMenu else { return }
+                  !self.ui.isEditing, !self.isTrackingMenu else { return }
             self.hide()
         }
     }
@@ -222,6 +242,11 @@ final class PanelController: NSObject, NSWindowDelegate {
         // Bumping in reverse preserves the selected visible order at the top of history.
         for clip in clips.reversed() { store.bump(hash: clip.hash) }
         return true
+    }
+
+    func showPreview(of clip: Clip) {
+        if let index = visibleClips.firstIndex(where: { $0.id == clip.id }) { ui.select(index, in: visibleClips) }
+        ui.isPreviewing = true
     }
 
     func delete(_ clip: Clip) {
