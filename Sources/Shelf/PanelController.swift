@@ -8,6 +8,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     let store: ClipStore
     private let watcher: PasteboardWatcher
     let ui = UIState()
+    let stack: PasteStack
     private(set) var panel: ShelfPanel!
     var keyMonitor: Any?
     var localClickMonitor: Any?
@@ -33,6 +34,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     init(store: ClipStore, watcher: PasteboardWatcher) {
         self.store = store
         self.watcher = watcher
+        stack = PasteStack(store: store, watcher: watcher)
         super.init()
         buildPanel()
         preview = PreviewController(store: store, ui: ui) { [weak self] in self?.selectedClip }
@@ -95,7 +97,8 @@ final class PanelController: NSObject, NSWindowDelegate {
             drag: { [weak self] clips in self?.beginDrag(clips) ?? NSItemProvider() },
             preview: { [weak self] clip in self?.showPreview(of: clip) },
             edit: { [weak self] clip in self?.ui.editingClipID = clip.id },
-            copyText: { [weak self] text in self?.copyText(text) }
+            copyText: { [weak self] text in self?.copyText(text) },
+            pasteOneByOne: { [weak self] clips in self?.pasteOneByOne(clips) }
         )
         let root = BarView(store: store, ui: ui, actions: actions)
         let host = NSHostingView(rootView: root)
@@ -210,7 +213,20 @@ final class PanelController: NSObject, NSWindowDelegate {
 
     func paste(_ clip: Clip) { paste([clip]) }
 
+    /// Pastes the first clip now; each later ⌘V in that app pastes the next.
+    func pasteOneByOne(_ clips: [Clip]) {
+        guard let first = clips.first else { return }
+        guard Paster.hasAccessibility else {
+            ui.pasteError = "Pasting one by one needs Accessibility access, to notice each ⌘V."
+            Paster.requestAccessibility()
+            return
+        }
+        paste([first])
+        stack.start(after: first, then: Array(clips.dropFirst()))
+    }
+
     func paste(_ clips: [Clip], plainText: Bool = false) {
+        stack.stop()
         let target = destination
         guard copyOnly(clips, plainText: plainText) else { return }
         hide(animated: false)

@@ -31,6 +31,9 @@ struct ClipMenu: View {
 
     var body: some View {
         Button(count > 1 ? "Paste \(count) Clips" : "Paste", systemImage: "arrow.turn.down.left") { actions.paste(selection, false) }
+        if count > 1 {
+            Button("Paste One by One", systemImage: "square.stack.3d.down.right") { actions.pasteOneByOne(selection) }
+        }
         if hasText {
             Button("Paste as Plain Text", systemImage: "textformat") { actions.paste(selection, true) }
         }

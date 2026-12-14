@@ -16,4 +16,6 @@ struct ShelfActions {
     var edit: (Clip) -> Void
     /// Puts plain text, such as the text found in an image, on the clipboard.
     var copyText: (String) -> Void
+    /// Pastes the first clip, then each ⌘V pastes the next.
+    var pasteOneByOne: ([Clip]) -> Void
 }

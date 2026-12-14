@@ -20,6 +20,11 @@ struct ShelfFooter: View {
             } else if selectedClips.count > 1 || multiSelecting {
                 Text("\(selectedClips.count) selected").font(.system(size: 11)).foregroundStyle(.secondary)
                 Button("Copy") { actions.copy(selectedClips, false) }.buttonStyle(.borderless)
+                if selectedClips.count > 1 {
+                    Button("One by One") { actions.pasteOneByOne(selectedClips) }
+                        .buttonStyle(.borderless)
+                        .help("Paste the first clip now. Each ⌘V after that pastes the next one.")
+                }
                 pasteButton
             } else {
                 KeyHint(keys: "↩", label: "Paste")

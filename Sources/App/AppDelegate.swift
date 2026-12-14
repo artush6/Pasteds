@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import ServiceManagement
 
 @MainActor
@@ -10,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var panel: PanelController!
     private var hotKey: HotKey!
     private var statusItem: NSStatusItem!
+    private var stackObserver: AnyCancellable?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if let url = Bundle.main.url(forResource: "AppIcon", withExtension: "icns"),
@@ -34,6 +36,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if paused { self?.hotKey.unregister() } else { self?.registerSavedShortcut() }
         }
         setUpStatusItem()
+        stackObserver = panel.stack.$waiting.combineLatest(panel.stack.$isActive).sink { [weak self] waiting, active in
+            // The clip on the clipboard now counts too: it is the next one to paste.
+            self?.showStackCount(active ? waiting.count + 1 : nil)
+        }
         enableLaunchAtLoginOnFirstRun()
         UpdateChecker.shared.start()
 
@@ -146,8 +152,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem.menu = menu
     }
 
+    /// While pasting one by one, the menu bar shows how many clips are still waiting.
+    private func showStackCount(_ count: Int?) {
+        guard let button = statusItem?.button else { return }
+        button.title = count.map { " \($0)" } ?? ""
+        button.imagePosition = count == nil ? .imageOnly : .imageLeading
+        statusItem.length = count == nil ? NSStatusItem.squareLength : NSStatusItem.variableLength
+    }
+
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
+
+        if panel.stack.isActive {
+            let left = panel.stack.waiting.count + 1
+            let stop = NSMenuItem(title: "Stop Pasting One by One (\(left) left)",
+                                  action: #selector(stopStack), keyEquivalent: "")
+            stop.target = self
+            menu.addItem(stop)
+            menu.addItem(.separator())
+        }
 
         if let version = UpdateChecker.shared.availableVersion {
             let update = NSMenuItem(title: "Pasteds \(version) Is Available…", action: #selector(openSettings), keyEquivalent: "")
@@ -211,6 +234,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func openBar() { panel.show() }
+
+    @objc private func stopStack() { panel.stack.stop() }
 
     @objc private func openSettings() {
         panel.hide(animated: false)
