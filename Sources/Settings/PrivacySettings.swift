@@ -10,10 +10,17 @@ struct PrivacySettings: View {
             SettingRow("Ignored apps", detail: "Copies made in these apps are never saved.") {
                 Button("Add App…", action: onAddApp).buttonStyle(SettingsButtonStyle())
             }
-            ForEach(settings.ignoredApps, id: \.self) { bundleID in
+            ForEach(shownApps, id: \.self) { bundleID in
                 Hairline()
                 row(bundleID)
             }
+        }
+    }
+
+    /// Default password managers that aren't installed stay ignored but aren't listed.
+    private var shownApps: [String] {
+        settings.ignoredApps.filter { id in
+            !AppSettings.defaultIgnoredApps.contains(id) || AppMeta.shared.name(for: id) != nil
         }
     }
 

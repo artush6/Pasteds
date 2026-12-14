@@ -9,11 +9,16 @@ Copy something, and it stays close. Open the full-width shelf from any app, find
 ## Features
 
 - **Clipboard history** for text, links, images, and files, stored locally on your Mac.
+- **Keeps formatting.** Text copied with bold, links or styles pastes back the same way. ⌥↩ pastes it as plain text.
 - **A full-width overlay** above windows and the Dock, available even with empty history or no text field focused.
-- **Groups** for clips you want to keep. Name them, choose colors, and drag clips into them.
-- **Multi-select paste.** ⌘-click individual clips, ⇧-click a range, or use Select mode. Press Return to paste the selection together.
+- **Groups** for clips you want to keep. Name them, choose colors, and drag clips into them, or onto **+** to start a new one.
+- **Multi-select paste.** ⌘-click individual clips, ⇧-click a range, or use Select mode. Press Return to paste the selection together, or **Paste One by One** so each ⌘V pastes the next clip.
+- **Preview** any clip with Space: full text, the whole image, or the file in Quick Look.
+- **Drag clips into other apps.** While you drag, the shelf steps aside so you can reach fields it was covering.
+- **Search text inside images**, read on your Mac with Apple's Vision framework.
+- **Edit and transform text**: fix a clip in place, trim it, change its case, format JSON, or strip tracking from links.
 - **Light, Dark, and System appearance**, with smooth motion that respects Reduce Motion.
-- **Settings** for appearance, text separators, pausing capture, and opening at login.
+- **Settings** for appearance, your own shortcut, apps to ignore, how long and how much history to keep, clearing on quit, text separators, pausing capture, and opening at login.
 - **Keyboard shortcuts** for searching, navigation, pasting, and quick access to the first nine clips.
 
 ## Installation
@@ -22,7 +27,7 @@ Pasteds needs macOS 26 or later, on Apple silicon or Intel.
 
 1. [Download Pasteds.dmg](https://github.com/artush6/Pasteds/releases/latest/download/Pasteds.dmg).
 2. Open it and drag Pasteds into Applications.
-3. Press ⇧⌘V from any app.
+3. Press ⇧⌘V from any app. You can choose a different shortcut in **Settings → System**.
 
 Pasteds isn't notarized yet. The first time you open it, macOS may say it can't verify the app: open **System Settings → Privacy & Security** and choose **Open Anyway**. You only do this once.
 
@@ -48,7 +53,7 @@ For automatic pasting, enable Pasteds in **System Settings → Privacy & Securit
 
 | Shortcut | Action |
 | --- | --- |
-| ⇧⌘V | Open or close Pasteds |
+| ⇧⌘V | Open or close Pasteds (change it in Settings) |
 | ⌥⌘V | Fallback if another app owns ⇧⌘V |
 | ← / → | Move between clips |
 | ⇧← / ⇧→ | Extend the selection |
@@ -56,15 +61,25 @@ For automatic pasting, enable Pasteds in **System Settings → Privacy & Securit
 | ⇧-click | Select a range |
 | ⌘A | Select all clips when the search field is empty or unfocused |
 | Return | Paste the selection |
+| ⌥Return | Paste the selection as plain text |
 | ⇧Return | Copy the selection |
+| Space | Preview the selected clip (when the search is empty) |
 | ⌘1–9 | Paste one of the first nine visible clips |
 | ⌘F / typing | Search |
 | Tab / ⇧Tab | Cycle content types |
 | ⌘Delete | Delete selected clips everywhere |
 | ⌘, | Open Settings |
-| Esc | Clear search, collapse multi-selection, then close |
+| Esc | Close the preview, clear search, collapse multi-selection, then close |
 
-The menu bar shows the shortcut Pasteds successfully registered. Double-click a clip to paste it. The Select button makes multi-selection available without modifier keys.
+The menu bar shows the shortcut Pasteds successfully registered. Double-click a clip to paste it. The Select button makes multi-selection available without modifier keys. Right-click a clip for Quick Look, Paste as Plain Text, Edit Text…, Transform, Copy Text from Image, and Never Save from <app>.
+
+### Pasting one by one
+
+Select several clips and choose **One by One** in the footer, or **Paste One by One** in their menu. Pasteds pastes the first clip, then each time you press ⌘V in that app, the next clip is pasted. The menu bar shows how many are left and offers **Stop**; copying something else also ends it. This needs the same Accessibility access as automatic paste, and Pasteds only listens for ⌘V while one-by-one pasting is active.
+
+### Dragging clips
+
+Drag a clip, or a selection of text clips, into any app that accepts text, images, or files. As soon as the pointer leaves the shelf, the shelf fades and lets the mouse through, so fields it was covering can take the drop. It comes back when you let go. Drop clips onto a group to add them, or onto **+** to start a new group with them.
 
 ### Pasting several clips
 
@@ -80,7 +95,7 @@ Right-click a group to rename it, change its color, or delete it. Deleting a gro
 
 ## Privacy
 
-History and images live in `~/Library/Application Support/Pasteds`. Preferences are stored in macOS UserDefaults. Pasteds has no server, analytics, or sync. Its only network request is the daily update check, which downloads one public file from GitHub and sends nothing about you or your clips; you can turn it off in Settings. It ignores common pasteboard markers used by password managers for concealed, transient, or automatically generated content. Ordinary copied content is stored locally, so pause capture when you need to.
+History, images and formatted text live in `~/Library/Application Support/Pasteds`. Preferences are stored in macOS UserDefaults. Text in images is read on your Mac by Apple's Vision framework, and nothing is uploaded. Pasteds has no server, analytics, or sync. Its only network request is the daily update check, which downloads one public file from GitHub and sends nothing about you or your clips; you can turn it off in Settings. It ignores common pasteboard markers used by password managers for concealed, transient, or automatically generated content, and never saves copies from the apps listed in **Settings → Privacy** (common password managers are listed by default). In **Settings → History** you can keep clips for a day, a week, a month, or forever, cap how many are kept, and clear history when you quit. Clips saved to groups are kept until you remove them. Ordinary copied content is stored locally, so pause capture when you need to.
 
 ## Development
 
@@ -90,6 +105,8 @@ History and images live in `~/Library/Application Support/Pasteds`. Preferences 
 ./scripts/test_pasteboard.sh
 ./scripts/test_keyboard.sh
 ./scripts/test_updates.sh
+./scripts/test_transforms.sh
+./scripts/test_ocr.sh
 ./scripts/preview.sh
 ./scripts/preview.sh --empty
 ```
