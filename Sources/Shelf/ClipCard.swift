@@ -103,7 +103,7 @@ struct ClipCard: View {
 
     private var footerText: String {
         switch clip.kind {
-        case .text: "\((clip.text?.count ?? 0).formatted()) characters"
+        case .text: (clip.richName != nil ? "Formatted · " : "") + "\((clip.text?.count ?? 0).formatted()) characters"
         case .link: "Link"
         case .image: clip.imageWidth.flatMap { w in clip.imageHeight.map { "\(w) × \($0)" } } ?? "Image"
         case .file: "\(clip.paths?.count ?? 0) file\((clip.paths?.count ?? 0) == 1 ? "" : "s")"

@@ -89,12 +89,13 @@ extension PanelController {
                 ui.select(ui.selection, in: items)
             } else { hide() }
             return nil
-        case 36, 76: // Return / keypad Enter
+        case 36, 76: // Return / keypad Enter. ⌥ drops formatting, ⇧ copies without pasting.
             let selected = ui.selectedClips(in: items)
+            let plain = mods.contains(.option)
             if mods.contains(.shift) {
-                if copyOnly(selected) { hide() }
+                if copyOnly(selected, plainText: plain) { hide() }
             } else {
-                paste(selected)
+                paste(selected, plainText: plain)
             }
             return nil
         case 48: // Tab cycles content kinds; Shift-Tab goes backwards.

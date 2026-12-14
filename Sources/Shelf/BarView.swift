@@ -9,11 +9,7 @@ struct BarView: View {
     @ObservedObject var ui: UIState
     @ObservedObject private var settings = AppSettings.shared
     @ObservedObject private var updates = UpdateChecker.shared
-    var onPaste: (Clip) -> Void
-    var onDelete: (Clip) -> Void
-    var onClose: () -> Void
-    var onPasteSelection: ([Clip]) -> Void
-    var onCopySelection: ([Clip]) -> Void
+    let actions: ShelfActions
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var searchFocused: Bool
@@ -38,7 +34,7 @@ struct BarView: View {
             navigation
             Rectangle().fill(Color.primary.opacity(0.07)).frame(height: 1)
             if items.isEmpty { emptyState } else { cards(items) }
-            footer
+            ShelfFooter(ui: ui, selectedClips: selectedClips, multiSelecting: multiSelecting, actions: actions)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(nsColor: .windowBackgroundColor).opacity(colorScheme == .dark ? 0.82 : 0.93))
@@ -76,7 +72,7 @@ struct BarView: View {
             }
             if let version = updates.availableVersion {
                 Button {
-                    onClose()
+                    actions.close()
                     SettingsController.shared.show()
                 } label: {
                     Label("Pasteds \(version) available", systemImage: "arrow.down.circle.fill")
@@ -108,7 +104,7 @@ struct BarView: View {
             }
             .buttonStyle(.plain).focusEffectDisabled().focused($selectFocused).help("Select several clips to paste together. You can also ⌘-click or ⇧-click.")
             searchField
-            Button(action: onClose) {
+            Button(action: actions.close) {
                 Image(systemName: "xmark").font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.secondary).frame(width: 28, height: 28)
                     .background(Color.primary.opacity(0.05), in: Circle())
@@ -233,7 +229,7 @@ struct BarView: View {
                                  imageURL: store.imageURL(for: clip), groups: store.groups(for: clip),
                                  showsSelection: multiSelecting || selectedClips.count > 1)
                             .id(clip.id)
-                            .onTapGesture(count: 2) { onPasteSelection(contextSelection(for: clip)) }
+                            .onTapGesture(count: 2) { actions.paste(contextSelection(for: clip), false) }
                             .simultaneousGesture(TapGesture().onEnded {
                                 var modifiers = NSEvent.modifierFlags
                                 if multiSelecting { modifiers.insert(.command) }
@@ -246,15 +242,20 @@ struct BarView: View {
                                 let data = (try? JSONEncoder().encode(ids)) ?? Data()
                                 return NSItemProvider(item: data as NSData, typeIdentifier: clipDragType)
                             }
-                            .contextMenu { clipMenu(clip) }
+                            .contextMenu {
+                                ClipMenu(clip: clip, selection: contextSelection(for: clip), store: store,
+                                         activeGroup: activeGroup, actions: actions,
+                                         onSelectAll: { ui.selectAll(in: items); multiSelecting = true },
+                                         onNewGroup: { openEditor(nil, saving: $0) })
+                            }
                             .accessibilityElement(children: .ignore)
                             .accessibilityLabel("\(clip.kind.title), \(clip.appName ?? "Unknown app"), \(String((clip.text ?? clip.paths?.first ?? "Image").prefix(180)))")
                             .accessibilityIdentifier("clip-\(clip.id.uuidString)")
                             .accessibilityAddTraits(.isButton)
                             .accessibilityAddTraits(ui.isSelected(clip, index: index) ? [.isSelected] : [])
                             .accessibilityRespondsToUserInteraction(true)
-                            .accessibilityAction { onPaste(clip) }
-                            .accessibilityAction(named: "Paste") { onPaste(clip) }
+                            .accessibilityAction { actions.paste([clip], false) }
+                            .accessibilityAction(named: "Paste") { actions.paste([clip], false) }
                             .accessibilityAction(named: "Add to selection") {
                                 ui.select(index, in: items, modifiers: .command)
                                 multiSelecting = true
@@ -281,33 +282,6 @@ struct BarView: View {
         selectedClips.contains(where: { $0.id == clip.id }) ? selectedClips : [clip]
     }
 
-    @ViewBuilder private func clipMenu(_ clip: Clip) -> some View {
-        let selection = contextSelection(for: clip)
-        Button(selection.count > 1 ? "Paste \(selection.count) Clips" : "Paste", systemImage: "arrow.turn.down.left") { onPasteSelection(selection) }
-        Button(selection.count > 1 ? "Copy \(selection.count) Clips" : "Copy", systemImage: "doc.on.doc") { onCopySelection(selection) }
-        Button("Select All") { ui.selectAll(in: items); multiSelecting = true }
-        Divider()
-        Menu("Save to Group", systemImage: "folder.badge.plus") {
-            ForEach(store.groups) { group in
-                let saved = selection.allSatisfy { group.clipIDs.contains($0.id) }
-                Button {
-                    for item in selection {
-                        saved ? store.remove(item, from: group) : store.add(item, to: group)
-                    }
-                } label: {
-                    Label(group.name, systemImage: saved ? "checkmark.circle.fill" : "circle")
-                }
-            }
-            if !store.groups.isEmpty { Divider() }
-            Button("New Group…") { openEditor(nil, saving: selection) }
-        }
-        if let group = activeGroup {
-            Button("Remove from \(group.name)") { selection.forEach { store.remove($0, from: group) } }
-        }
-        Divider()
-        Button(selection.count > 1 ? "Delete \(selection.count) Clips Everywhere" : "Delete Everywhere", role: .destructive) { selection.forEach(onDelete) }
-    }
-
     private var emptyState: some View {
         HStack(spacing: 20) {
             Image(systemName: !ui.query.isEmpty ? "magnifyingglass" : activeGroup != nil ? "folder" : "square.on.square")
@@ -325,40 +299,5 @@ struct BarView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.horizontal, 26)
-    }
-
-    private var footer: some View {
-        HStack(spacing: 16) {
-            KeyHint(keys: "← →", label: "Navigate")
-            KeyHint(keys: "⌘ click", label: "Select more")
-            KeyHint(keys: "⇧ click", label: "Select range")
-            Spacer(minLength: 12)
-            if let error = ui.pasteError {
-                Text(error).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(2)
-                Button { ui.pasteError = nil } label: { Image(systemName: "xmark.circle.fill") }
-                    .buttonStyle(.plain).accessibilityLabel("Dismiss paste error")
-            } else if selectedClips.count > 1 || multiSelecting {
-                Text("\(selectedClips.count) selected").font(.system(size: 11)).foregroundStyle(.secondary)
-                Button("Copy") { onCopySelection(selectedClips) }.buttonStyle(.borderless)
-                Button {
-                    onPasteSelection(selectedClips)
-                } label: {
-                    HStack(spacing: 9) {
-                        Text("Paste \(selectedClips.count) clip\(selectedClips.count == 1 ? "" : "s")")
-                        Text("↩").opacity(0.75)
-                    }
-                    .font(.system(size: 12, weight: .medium)).foregroundStyle(.white)
-                    .padding(.horizontal, 12).frame(height: 30)
-                    .background(Accent.fill, in: RoundedRectangle(cornerRadius: 8))
-                    .shadow(color: Accent.bright.opacity(selectedClips.isEmpty ? 0 : 0.35), radius: 8, y: 2)
-                    .opacity(selectedClips.isEmpty ? 0.45 : 1)
-                }.buttonStyle(.plain).disabled(selectedClips.isEmpty)
-            } else {
-                KeyHint(keys: "↩", label: "Paste")
-                KeyHint(keys: "⇧↩", label: "Copy")
-                KeyHint(keys: "esc", label: "Close")
-            }
-        }
-        .padding(.horizontal, 26).frame(height: 46)
     }
 }

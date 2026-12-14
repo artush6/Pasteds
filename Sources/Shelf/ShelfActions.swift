@@ -1,0 +1,9 @@
+/// What the shelf's views can ask its controller to do. One value instead of a growing list of closures.
+struct ShelfActions {
+    /// Pastes clips into the app that was in front. `plainText` drops formatting.
+    var paste: (_ clips: [Clip], _ plainText: Bool) -> Void
+    /// Puts clips on the clipboard without pasting.
+    var copy: (_ clips: [Clip], _ plainText: Bool) -> Void
+    var delete: ([Clip]) -> Void
+    var close: () -> Void
+}

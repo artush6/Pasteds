@@ -84,8 +84,11 @@ final class PasteboardWatcher {
             let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines)
             let isLink = !trimmed.contains(where: \.isWhitespace)
                 && (URL(string: trimmed)?.scheme.map { ["http", "https"].contains($0.lowercased()) } ?? false)
-            var clip = make(isLink ? .link : .text, hash: "t:" + ClipStore.digest(string))
+            let hash = "t:" + ClipStore.digest(string)
+            if store.bump(hash: hash, appName: appName, bundleID: bundleID) { return }
+            var clip = make(isLink ? .link : .text, hash: hash)
             clip.text = isLink ? trimmed : string
+            if !isLink { clip.richName = saveRichText() }
             store.add(clip)
             return
         }
@@ -107,5 +110,21 @@ final class PasteboardWatcher {
             clip.imageHeight = rep.pixelsHigh
             store.add(clip)
         }
+    }
+
+    /// Keeps the formatted copy apps offer next to plain text: RTF first, then HTML.
+    private func saveRichText() -> String? {
+        for (type, ext) in [(NSPasteboard.PasteboardType.rtf, "rtf"), (.html, "html")] {
+            guard let data = pasteboard.data(forType: type), !data.isEmpty else { continue }
+            let name = UUID().uuidString + "." + ext
+            do {
+                try data.write(to: store.richTextURL.appendingPathComponent(name))
+                return name
+            } catch {
+                NSLog("Pasteds: could not save formatted text: \(error)")
+                return nil
+            }
+        }
+        return nil
     }
 }

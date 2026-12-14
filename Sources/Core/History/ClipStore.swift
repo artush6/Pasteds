@@ -13,6 +13,7 @@ final class ClipStore: ObservableObject {
     let maxItems = 500
     let baseURL: URL
     let imagesURL: URL
+    let richTextURL: URL
     private let dbURL: URL
     private let ioQueue = DispatchQueue(label: "pasteds.io", qos: .utility)
 
@@ -38,9 +39,11 @@ final class ClipStore: ObservableObject {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         self.baseURL = baseURL ?? Self.historyDirectory(in: support)
         imagesURL = self.baseURL.appendingPathComponent("Images", isDirectory: true)
+        richTextURL = self.baseURL.appendingPathComponent("RichText", isDirectory: true)
         dbURL = self.baseURL.appendingPathComponent("history.json")
         do {
             try FileManager.default.createDirectory(at: imagesURL, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(at: richTextURL, withIntermediateDirectories: true)
         } catch {
             NSLog("Pasteds: could not create history directory: \(error)")
         }
@@ -173,6 +176,10 @@ final class ClipStore: ObservableObject {
         clip.imageName.map { imagesURL.appendingPathComponent($0) }
     }
 
+    func richTextURL(for clip: Clip) -> URL? {
+        clip.richName.map { richTextURL.appendingPathComponent($0) }
+    }
+
     /// Drain the serial writer before termination or when verifying a saved snapshot.
     func flushPendingWrites() {
         ioQueue.sync {}
@@ -206,6 +213,9 @@ final class ClipStore: ObservableObject {
     private func deleteFiles(of clip: Clip) {
         if let url = imageURL(for: clip) {
             ThumbnailCache.shared.forget(url)
+            try? FileManager.default.removeItem(at: url)
+        }
+        if let url = richTextURL(for: clip) {
             try? FileManager.default.removeItem(at: url)
         }
     }

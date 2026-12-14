@@ -8,6 +8,9 @@ struct Clip: Codable, Identifiable, Hashable {
     var imageName: String?
     var imageWidth: Int?
     var imageHeight: Int?
+    /// File name of the formatted copy (RTF or HTML) in the store's RichText folder.
+    /// The plain `text` is always kept too, for searching and plain-text pasting.
+    var richName: String?
     var hash: String
     var date: Date
     var appName: String?

@@ -106,6 +106,25 @@ struct PasteboardTests {
         precondition(!write([missingFile]))
         precondition(!write([]))
         precondition(board.changeCount == count, "Invalid or empty batches must leave the clipboard untouched")
-        print("PASS: ordered text/separators, native file batches, single images, mixed RTFD roundtrip, multiple images, invalid payload preservation")
+
+        // Formatting: a clip copied with RTF pastes back with it, unless plain text is asked for.
+        let bold = NSAttributedString(string: "Bold words", attributes: [.font: NSFont.boldSystemFont(ofSize: 13)])
+        let rtf = bold.rtf(from: NSRange(location: 0, length: bold.length))!
+        try rtf.write(to: store.richTextURL.appendingPathComponent("bold.rtf"))
+        var formatted = text("Bold words")
+        formatted.richName = "bold.rtf"
+        precondition(write([formatted]))
+        precondition(board.data(forType: .rtf) == rtf, "A single formatted clip must paste its original RTF")
+        precondition(board.string(forType: .string) == "Bold words")
+        precondition(Paster.write([formatted], store: store, pasteboard: board, plainText: true))
+        precondition(board.data(forType: .rtf) == nil && board.string(forType: .string) == "Bold words",
+                     "Plain-text paste must drop formatting")
+        precondition(write([formatted, text("plain")], separator: " "))
+        let joined = board.data(forType: .rtf).flatMap { NSAttributedString(rtf: $0, documentAttributes: nil) }
+        precondition(joined?.string == "Bold words plain", "Mixed formatted and plain clips join into one RTF")
+        precondition(board.string(forType: .string) == "Bold words plain")
+        precondition(write([text("only plain")]) && board.data(forType: .rtf) == nil,
+                     "Plain clips must not gain an RTF representation")
+        print("PASS: ordered text/separators, native file batches, single images, mixed RTFD roundtrip, multiple images, invalid payload preservation, formatted and plain-text paste")
     }
 }

@@ -69,14 +69,13 @@ final class PanelController: NSObject, NSWindowDelegate {
         panel.delegate = self
         panel.isReleasedWhenClosed = false
 
-        let root = BarView(
-            store: store, ui: ui,
-            onPaste: { [weak self] in self?.paste($0) },
-            onDelete: { [weak self] in self?.delete($0) },
-            onClose: { [weak self] in self?.hide() },
-            onPasteSelection: { [weak self] in self?.paste($0) },
-            onCopySelection: { [weak self] in self?.copyOnly($0) }
+        let actions = ShelfActions(
+            paste: { [weak self] clips, plain in self?.paste(clips, plainText: plain) },
+            copy: { [weak self] clips, plain in self?.copyOnly(clips, plainText: plain) },
+            delete: { [weak self] clips in clips.forEach { self?.delete($0) } },
+            close: { [weak self] in self?.hide() }
         )
+        let root = BarView(store: store, ui: ui, actions: actions)
         let host = NSHostingView(rootView: root)
         host.sizingOptions = []
         let glass = NSGlassEffectView()
@@ -185,9 +184,9 @@ final class PanelController: NSObject, NSWindowDelegate {
 
     func paste(_ clip: Clip) { paste([clip]) }
 
-    func paste(_ clips: [Clip]) {
+    func paste(_ clips: [Clip], plainText: Bool = false) {
         let target = destination
-        guard copyOnly(clips) else { return }
+        guard copyOnly(clips, plainText: plainText) else { return }
         hide(animated: false)
         guard Paster.hasAccessibility else {
             Paster.requestAccessibility()
@@ -206,9 +205,10 @@ final class PanelController: NSObject, NSWindowDelegate {
     func copyOnly(_ clip: Clip) -> Bool { copyOnly([clip]) }
 
     @discardableResult
-    func copyOnly(_ clips: [Clip]) -> Bool {
+    func copyOnly(_ clips: [Clip], plainText: Bool = false) -> Bool {
         guard !clips.isEmpty else { return false }
-        guard Paster.write(clips, store: store, separator: AppSettings.shared.pasteSeparator.stringValue) else {
+        guard Paster.write(clips, store: store, separator: AppSettings.shared.pasteSeparator.stringValue,
+                           plainText: plainText) else {
             ui.pasteError = "One or more selected clips are no longer available. Your clipboard hasn’t been changed."
             return false
         }
