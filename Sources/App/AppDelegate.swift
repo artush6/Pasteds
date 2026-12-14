@@ -6,6 +6,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let store = ClipStore.shared
     private var watcher: PasteboardWatcher!
     private var retention: HistoryRetention!
+    private var imageText: ImageTextIndexer!
     private var panel: PanelController!
     private var hotKey: HotKey!
     private var statusItem: NSStatusItem!
@@ -19,6 +20,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         setUpMainMenu()
         retention = HistoryRetention(store: store, settings: .shared)
         retention.start()
+        imageText = ImageTextIndexer(store: store)
+        imageText.start()
         watcher = PasteboardWatcher(store: store)
         watcher.start()
         panel = PanelController(store: store, watcher: watcher)

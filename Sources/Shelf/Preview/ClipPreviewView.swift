@@ -45,7 +45,16 @@ struct ClipPreviewView: View {
             RichTextView(text: attributedText(of: clip))
         case .image:
             if let url = store.imageURL(for: clip), let image = NSImage(contentsOf: url) {
-                Image(nsImage: image).resizable().interpolation(.high).scaledToFit().padding(16)
+                HStack(spacing: 0) {
+                    Image(nsImage: image).resizable().interpolation(.high).scaledToFit().padding(16)
+                    if let found = clip.recognizedText, !found.isEmpty {
+                        Rectangle().fill(Color.primary.opacity(0.07)).frame(width: 1)
+                        RichTextView(text: NSAttributedString(string: found, attributes: [
+                            .font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.labelColor,
+                        ]))
+                        .frame(width: 280)
+                    }
+                }
             } else {
                 missing("This image is no longer available.")
             }

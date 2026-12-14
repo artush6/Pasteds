@@ -14,4 +14,6 @@ struct ShelfActions {
     var preview: (Clip) -> Void
     /// Opens the text editor on a clip.
     var edit: (Clip) -> Void
+    /// Puts plain text, such as the text found in an image, on the clipboard.
+    var copyText: (String) -> Void
 }

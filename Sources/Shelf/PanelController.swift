@@ -94,7 +94,8 @@ final class PanelController: NSObject, NSWindowDelegate {
             close: { [weak self] in self?.hide() },
             drag: { [weak self] clips in self?.beginDrag(clips) ?? NSItemProvider() },
             preview: { [weak self] clip in self?.showPreview(of: clip) },
-            edit: { [weak self] clip in self?.ui.editingClipID = clip.id }
+            edit: { [weak self] clip in self?.ui.editingClipID = clip.id },
+            copyText: { [weak self] text in self?.copyText(text) }
         )
         let root = BarView(store: store, ui: ui, actions: actions)
         let host = NSHostingView(rootView: root)
@@ -242,6 +243,14 @@ final class PanelController: NSObject, NSWindowDelegate {
         // Bumping in reverse preserves the selected visible order at the top of history.
         for clip in clips.reversed() { store.bump(hash: clip.hash) }
         return true
+    }
+
+    func copyText(_ text: String) {
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString(text, forType: .string)
+        // Text taken from a clip that is already in history isn't a new copy.
+        watcher.syncChangeCount()
     }
 
     func showPreview(of clip: Clip) {

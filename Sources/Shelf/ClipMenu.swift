@@ -36,6 +36,9 @@ struct ClipMenu: View {
         }
         Button(count > 1 ? "Copy \(count) Clips" : "Copy", systemImage: "doc.on.doc") { actions.copy(selection, false) }
         Button("Quick Look", systemImage: "eye") { actions.preview(clip) }
+        if count == 1, let found = clip.recognizedText, !found.isEmpty {
+            Button("Copy Text from Image", systemImage: "text.viewfinder") { actions.copyText(found) }
+        }
         Button("Select All", action: onSelectAll)
         Divider()
         if count == 1, clip.kind == .text || clip.kind == .link {

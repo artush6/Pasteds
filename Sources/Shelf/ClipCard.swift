@@ -105,7 +105,9 @@ struct ClipCard: View {
         switch clip.kind {
         case .text: (clip.richName != nil ? "Formatted · " : "") + "\((clip.text?.count ?? 0).formatted()) characters"
         case .link: "Link"
-        case .image: clip.imageWidth.flatMap { w in clip.imageHeight.map { "\(w) × \($0)" } } ?? "Image"
+        case .image:
+            (clip.imageWidth.flatMap { w in clip.imageHeight.map { "\(w) × \($0)" } } ?? "Image")
+                + (clip.recognizedText?.isEmpty == false ? " · Has text" : "")
         case .file: "\(clip.paths?.count ?? 0) file\((clip.paths?.count ?? 0) == 1 ? "" : "s")"
         }
     }

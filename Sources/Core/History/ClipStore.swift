@@ -121,6 +121,12 @@ final class ClipStore: ObservableObject {
         save()
     }
 
+    func setRecognizedText(_ text: String, for id: UUID) {
+        guard let index = clips.firstIndex(where: { $0.id == id }) else { return }
+        clips[index].recognizedText = text
+        save()
+    }
+
     /// Clear rolling history while keeping anything explicitly saved to a group.
     func clear() {
         let savedIDs = savedClipIDs
