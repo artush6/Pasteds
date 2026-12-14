@@ -10,7 +10,16 @@ final class SettingsController: NSObject, ObservableObject, NSWindowDelegate {
     @Published private(set) var loginNeedsApproval = false
     @Published private(set) var hasAccessibility = false
     @Published private(set) var systemError: String?
-    @Published var shortcutDescription = "⇧⌘V"
+    /// The shortcut actually registered; nil when every choice was taken by other apps.
+    @Published var shortcut: Shortcut?
+    @Published var shortcutError: String?
+    /// While recording, the current shortcut is released so pressing it again can be recorded.
+    @Published var isRecordingShortcut = false {
+        didSet { if isRecordingShortcut != oldValue { pauseShortcut?(isRecordingShortcut) } }
+    }
+    /// Set by the app: tries a new shortcut and reports whether it could be registered.
+    var changeShortcut: ((Shortcut) -> Bool)?
+    var pauseShortcut: ((Bool) -> Void)?
     private var window: NSWindow?
     /// Tall enough for most sections, short enough for a small laptop screen. The rest scrolls.
     static var windowHeight: CGFloat {
@@ -78,6 +87,14 @@ final class SettingsController: NSObject, ObservableObject, NSWindowDelegate {
         Paster.requestAccessibility()
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
             NSWorkspace.shared.open(url)
+        }
+    }
+
+    func recordShortcut(_ shortcut: Shortcut) {
+        shortcutError = nil
+        guard changeShortcut?(shortcut) ?? false else {
+            shortcutError = "\(shortcut.display) is already used by another app. Try a different combination."
+            return
         }
     }
 

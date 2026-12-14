@@ -52,8 +52,17 @@ struct SettingsView: View {
                                 }
                             }
                             Hairline()
-                            SettingRow("Open clipboard", detail: "From any app.") {
-                                ShortcutKeys(shortcut: controller.shortcutDescription)
+                            SettingRow("Open clipboard", detail: controller.isRecordingShortcut
+                                       ? "Press the new shortcut. Esc cancels." : "From any app. Click to change.") {
+                                HStack(spacing: 10) {
+                                    if controller.shortcut != .standard, !controller.isRecordingShortcut {
+                                        Button("Reset") { controller.recordShortcut(.standard) }
+                                            .buttonStyle(.plain).font(.system(size: 11.5)).foregroundStyle(Accent.text)
+                                            .help("Use ⇧⌘V again")
+                                    }
+                                    ShortcutRecorder(shortcut: controller.shortcut, isRecording: $controller.isRecordingShortcut,
+                                                     onRecord: controller.recordShortcut)
+                                }
                             }
                             Hairline()
                             SettingRow("Automatic paste", detail: controller.hasAccessibility
@@ -73,7 +82,7 @@ struct SettingsView: View {
                                 }
                             }
                         }
-                        if let error = controller.systemError {
+                        if let error = controller.shortcutError ?? controller.systemError {
                             Text(error).font(.system(size: 11.5)).foregroundStyle(.red)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .padding(.horizontal, 4)

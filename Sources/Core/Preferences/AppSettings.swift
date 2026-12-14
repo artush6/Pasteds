@@ -33,6 +33,10 @@ final class AppSettings: ObservableObject {
     @Published var clearOnQuit: Bool {
         didSet { defaults.set(clearOnQuit, forKey: PreferenceKeys.clearOnQuit) }
     }
+    /// The shortcut that opens the shelf from any app.
+    @Published var shortcut: Shortcut {
+        didSet { defaults.set(try? JSONEncoder().encode(shortcut), forKey: PreferenceKeys.shortcut) }
+    }
 
     /// Password managers that don't always mark their copies as concealed. Ignored until removed.
     static let defaultIgnoredApps = [
@@ -51,6 +55,8 @@ final class AppSettings: ObservableObject {
         historyLimit = HistoryLimit(rawValue: defaults.integer(forKey: PreferenceKeys.historyLimit)) ?? .fiveHundred
         historyLifetime = HistoryLifetime(rawValue: defaults.string(forKey: PreferenceKeys.historyLifetime) ?? "") ?? .forever
         clearOnQuit = defaults.bool(forKey: PreferenceKeys.clearOnQuit)
+        shortcut = defaults.data(forKey: PreferenceKeys.shortcut)
+            .flatMap { try? JSONDecoder().decode(Shortcut.self, from: $0) } ?? .standard
     }
 
     func ignore(bundleID: String) {

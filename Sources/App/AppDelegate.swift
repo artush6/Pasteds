@@ -1,5 +1,4 @@
 import AppKit
-import Carbon.HIToolbox
 import ServiceManagement
 
 @MainActor
@@ -24,12 +23,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         watcher.start()
         panel = PanelController(store: store, watcher: watcher)
 
-        // Prefer ⇧⌘V; use ⌥⌘V when another app already owns it.
-        hotKey = HotKey(keyCode: kVK_ANSI_V, modifiers: cmdKey | shiftKey) { [weak self] in
-            self?.panel.toggle()
+        hotKey = HotKey { [weak self] in self?.panel.toggle() }
+        registerSavedShortcut()
+        let settingsWindow = SettingsController.shared
+        settingsWindow.changeShortcut = { [weak self] shortcut in self?.changeShortcut(to: shortcut) ?? false }
+        settingsWindow.pauseShortcut = { [weak self] paused in
+            if paused { self?.hotKey.unregister() } else { self?.registerSavedShortcut() }
         }
-
-        SettingsController.shared.shortcutDescription = hotKey.displayShortcut ?? "Open from menu bar"
         setUpStatusItem()
         enableLaunchAtLoginOnFirstRun()
         UpdateChecker.shared.start()
@@ -46,6 +46,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         if AppSettings.shared.clearOnQuit { store.clear() }
         store.flushPendingWrites()
+    }
+
+    // MARK: Shortcut
+
+    /// The saved shortcut. The standard ⇧⌘V falls back to ⌥⌘V when another app owns it.
+    private func registerSavedShortcut() {
+        let saved = AppSettings.shared.shortcut
+        hotKey.register(saved, fallback: saved == .standard ? .standardFallback : nil)
+        shortcutDidChange()
+    }
+
+    private func changeShortcut(to shortcut: Shortcut) -> Bool {
+        guard hotKey.register(shortcut, fallback: shortcut == .standard ? .standardFallback : nil) else {
+            registerSavedShortcut()
+            return false
+        }
+        AppSettings.shared.shortcut = shortcut
+        shortcutDidChange()
+        return true
+    }
+
+    private func shortcutDidChange() {
+        SettingsController.shared.shortcut = hotKey.registered
+        statusItem?.button?.toolTip = hotKey.displayShortcut.map { "Pasteds · \($0)" } ?? "Pasteds · Open from menu bar"
     }
 
     // MARK: Menu bar
@@ -112,9 +136,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 button.image = NSImage(systemSymbolName: "p.circle", accessibilityDescription: "Pasteds")
             }
             button.setAccessibilityLabel("Pasteds clipboard history")
-            button.toolTip = hotKey.displayShortcut.map { "Pasteds · \($0)" }
-                ?? "Pasteds · Open from menu bar"
         }
+        shortcutDidChange()
         let menu = NSMenu()
         menu.delegate = self
         statusItem.menu = menu
@@ -133,7 +156,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         let open = NSMenuItem(title: "Open Pasteds", action: #selector(openBar),
-                             keyEquivalent: hotKey.isRegistered ? "v" : "")
+                             keyEquivalent: hotKey.menuKeyEquivalent)
         open.keyEquivalentModifierMask = hotKey.menuModifiers
         open.target = self
         menu.addItem(open)

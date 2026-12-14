@@ -12,6 +12,7 @@ enum PreferenceKeys {
     static let historyLimit = "pasteds.historyLimit"
     static let historyLifetime = "pasteds.historyLifetime"
     static let clearOnQuit = "pasteds.clearOnQuit"
+    static let shortcut = "pasteds.shortcut"
 
     /// Keys that already existed under the old "pastel." prefix.
     private static let all = [appearance, pauseCapture, pasteSeparator, checkForUpdates, lastUpdateCheck, latestVersionSeen]

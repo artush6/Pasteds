@@ -22,6 +22,13 @@ struct AppSettingsTests {
         precondition(reloaded.ignoredApps == ["com.example.Bank"], "An emptied list stays empty and holds no duplicates")
         precondition(reloaded.historyLimit == .hundred && reloaded.historyLifetime == .week && reloaded.clearOnQuit)
         precondition(HistoryLifetime.day.duration == 86_400 && HistoryLifetime.forever.duration == nil)
+        precondition(reloaded.shortcut == .standard && Shortcut.standard.display == "⇧⌘V")
+        let custom = Shortcut(keyCode: 49, modifiers: [.control, .option], key: "Space")
+        reloaded.shortcut = custom
+        precondition(AppSettings(defaults: defaults, appliesAppearance: false).shortcut == custom, "A recorded shortcut persists")
+        precondition(custom.symbols == ["⌃", "⌥", "Space"])
+        defaults.set(Data("not json".utf8), forKey: PreferenceKeys.shortcut)
+        precondition(AppSettings(defaults: defaults, appliesAppearance: false).shortcut == .standard, "A damaged shortcut falls back to ⇧⌘V")
         fresh.theme = .dark
         fresh.pauseCapture = true
         fresh.pasteSeparator = .blankLine
@@ -54,6 +61,6 @@ struct AppSettingsTests {
         // A value already saved under the new key wins over a stale old one.
         legacy.set("light", forKey: "pastel.appearance")
         precondition(AppSettings(defaults: legacy, appliesAppearance: false).theme == .dark)
-        print("PASS: preference defaults, roundtrip persistence, invalid-value fallback, theme mappings, paste separators, ignored apps, history limits, and legacy key migration")
+        print("PASS: preference defaults, roundtrip persistence, invalid-value fallback, theme mappings, paste separators, ignored apps, history limits, shortcuts, and legacy key migration")
     }
 }

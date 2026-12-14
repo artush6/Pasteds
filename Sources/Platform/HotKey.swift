@@ -8,30 +8,30 @@ final class HotKey {
     private static var action: (() -> Void)?
     private var ref: EventHotKeyRef?
     private var handlerRef: EventHandlerRef?
-    private(set) var registeredModifiers: Int?
+    /// The shortcut currently registered, or nil when none could be.
+    private(set) var registered: Shortcut?
 
-    var isRegistered: Bool { registeredModifiers != nil }
+    var isRegistered: Bool { registered != nil }
 
     var menuModifiers: NSEvent.ModifierFlags {
-        guard let modifiers = registeredModifiers else { return [] }
+        guard let modifiers = registered?.modifiers else { return [] }
         var flags: NSEvent.ModifierFlags = []
-        if modifiers & cmdKey != 0 { flags.insert(.command) }
-        if modifiers & shiftKey != 0 { flags.insert(.shift) }
-        if modifiers & optionKey != 0 { flags.insert(.option) }
-        if modifiers & controlKey != 0 { flags.insert(.control) }
+        if modifiers.contains(.command) { flags.insert(.command) }
+        if modifiers.contains(.shift) { flags.insert(.shift) }
+        if modifiers.contains(.option) { flags.insert(.option) }
+        if modifiers.contains(.control) { flags.insert(.control) }
         return flags
     }
 
-    var displayShortcut: String? {
-        guard let modifiers = registeredModifiers else { return nil }
-        return (modifiers & controlKey != 0 ? "⌃" : "")
-            + (modifiers & optionKey != 0 ? "⌥" : "")
-            + (modifiers & shiftKey != 0 ? "⇧" : "")
-            + (modifiers & cmdKey != 0 ? "⌘" : "") + "V"
+    /// A menu can only show single-character keys.
+    var menuKeyEquivalent: String {
+        guard let key = registered?.key, key.count == 1 else { return "" }
+        return key.lowercased()
     }
 
-    init(keyCode: Int, modifiers: Int, fallbackModifiers: Int = cmdKey | optionKey,
-         action: @escaping () -> Void) {
+    var displayShortcut: String? { registered?.display }
+
+    init(action: @escaping () -> Void) {
         HotKey.action = action
         var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard),
                                  eventKind: UInt32(kEventHotKeyPressed))
@@ -47,26 +47,45 @@ final class HotKey {
             DispatchQueue.main.async { MainActor.assumeIsolated { HotKey.action?() } }
             return noErr
         }, 1, &spec, nil, &handlerRef)
-        guard handlerStatus == noErr else {
+        if handlerStatus != noErr {
             NSLog("Pasteds: hotkey handler installation failed (status %d)", handlerStatus)
-            return
         }
+    }
 
+    /// Registers `shortcut`, or `fallback` when another app owns it. Returns false,
+    /// with nothing registered, when neither is available.
+    @discardableResult
+    func register(_ shortcut: Shortcut, fallback: Shortcut? = nil) -> Bool {
+        unregister()
+        guard handlerRef != nil else { return false }
         let id = EventHotKeyID(signature: OSType(0x5053_544C), id: 1) // 'PSTL'
-        let candidates = modifiers == fallbackModifiers ? [modifiers] : [modifiers, fallbackModifiers]
-        for candidate in candidates {
+        for candidate in [shortcut, fallback].compactMap({ $0 }) {
             // Exclusivity makes collisions detectable. A shared registration could silently
             // receive no events while another app owns this shortcut exclusively.
-            let status = RegisterEventHotKey(UInt32(keyCode), UInt32(candidate), id,
+            let status = RegisterEventHotKey(UInt32(candidate.keyCode), UInt32(Self.carbonModifiers(candidate.modifiers)), id,
                                              GetApplicationEventTarget(), OptionBits(kEventHotKeyExclusive), &ref)
             if status == noErr {
-                registeredModifiers = candidate
-                return
+                registered = candidate
+                return true
             }
-            NSLog("Pasteds: hotkey registration failed (modifiers %d, status %d)", candidate, status)
+            NSLog("Pasteds: hotkey registration failed (%@, status %d)", candidate.display, status)
         }
-        if let handlerRef { RemoveEventHandler(handlerRef) }
-        handlerRef = nil
+        return false
+    }
+
+    func unregister() {
+        if let ref { UnregisterEventHotKey(ref) }
+        ref = nil
+        registered = nil
+    }
+
+    private static func carbonModifiers(_ modifiers: Shortcut.Modifiers) -> Int {
+        var carbon = 0
+        if modifiers.contains(.command) { carbon |= cmdKey }
+        if modifiers.contains(.shift) { carbon |= shiftKey }
+        if modifiers.contains(.option) { carbon |= optionKey }
+        if modifiers.contains(.control) { carbon |= controlKey }
+        return carbon
     }
 
     deinit {

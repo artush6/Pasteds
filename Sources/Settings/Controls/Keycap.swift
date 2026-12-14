@@ -10,6 +10,7 @@ struct Keycap: View {
         let dark = colorScheme == .dark
         Text(key).font(.system(size: 12, weight: .medium))
             .foregroundStyle(accent ? Color.white : Color.primary)
+            .padding(.horizontal, key.count > 1 ? 7 : 0)
             .frame(minWidth: 26, minHeight: 24)
             .background {
                 shape.fill(accent ? AnyShapeStyle(Accent.fill)
