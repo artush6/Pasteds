@@ -13,8 +13,9 @@ struct ClipStoreTests {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         try migrationAndGroups(at: root.appendingPathComponent("migration"))
         try retention(at: root.appendingPathComponent("retention"))
+        try retentionSettings(at: root.appendingPathComponent("retention-settings"))
         try renamedFolder(at: root.appendingPathComponent("rename"))
-        print("PASS: Pastel→Pasteds folder move, migration, group CRUD, membership persistence, pin retention, clear history, and image cleanup")
+        print("PASS: Pastel→Pasteds folder move, migration, group CRUD, membership persistence, pin retention, clear history, image and formatted-text cleanup, history limit and lifetime")
     }
 
     /// History kept under the old name moves to "Pasteds" once, and an existing "Pasteds" folder wins.
@@ -115,5 +116,41 @@ struct ClipStoreTests {
         store.flushPendingWrites()
         let restored = ClipStore(baseURL: root)
         try check(restored.clips(in: group.id).map(\.id) == [pinned.id], "Retained clip did not survive relaunch")
+    }
+
+    /// The limit and lifetime chosen in Settings remove ordinary clips, never saved ones,
+    /// and delete their files.
+    @MainActor
+    static func retentionSettings(at root: URL) throws {
+        let store = ClipStore(baseURL: root)
+        let now = Date()
+        func clip(_ text: String, daysAgo: Double) -> Clip {
+            Clip(kind: .text, text: text, hash: "t:\(text)", date: now.addingTimeInterval(-daysAgo * 86_400))
+        }
+        var formatted = clip("old formatted", daysAgo: 3)
+        formatted.richName = "old.rtf"
+        let richFile = store.richTextURL.appendingPathComponent("old.rtf")
+        try Data("{\\rtf1 old}".utf8).write(to: richFile)
+        let savedOld = clip("old but saved", daysAgo: 10)
+        store.add(savedOld)
+        store.add(formatted)
+        store.add(clip("yesterday-ish", daysAgo: 0.5))
+        store.add(clip("fresh", daysAgo: 0))
+        guard let group = store.createGroup(name: "Saved", color: .blue) else {
+            throw CheckFailure(description: "Group could not be created")
+        }
+        store.add(savedOld, to: group)
+
+        store.applyRetention(maxItems: 500, maxAge: 86_400, now: now)
+        try check(store.clips.map(\.text) == ["fresh", "yesterday-ish", "old but saved"],
+                  "A one-day lifetime must remove older ordinary clips and keep saved ones")
+        try check(!FileManager.default.fileExists(atPath: richFile.path), "Expired clips must delete their formatted copy")
+
+        store.applyRetention(maxItems: 1, maxAge: nil, now: now)
+        try check(store.clips.map(\.text) == ["fresh", "old but saved"], "Lowering the limit trims history at once")
+        store.add(clip("newest", daysAgo: 0))
+        try check(store.clips.map(\.text) == ["newest", "old but saved"], "New copies follow the chosen limit")
+        store.flushPendingWrites()
+        try check(ClipStore(baseURL: root).clips.count == 2, "Trimmed history was not saved")
     }
 }

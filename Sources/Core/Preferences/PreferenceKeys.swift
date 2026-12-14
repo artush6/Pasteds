@@ -8,7 +8,12 @@ enum PreferenceKeys {
     static let checkForUpdates = "pasteds.checkForUpdates"
     static let lastUpdateCheck = "pasteds.lastUpdateCheck"
     static let latestVersionSeen = "pasteds.latestVersionSeen"
+    static let ignoredApps = "pasteds.ignoredApps"
+    static let historyLimit = "pasteds.historyLimit"
+    static let historyLifetime = "pasteds.historyLifetime"
+    static let clearOnQuit = "pasteds.clearOnQuit"
 
+    /// Keys that already existed under the old "pastel." prefix.
     private static let all = [appearance, pauseCapture, pasteSeparator, checkForUpdates, lastUpdateCheck, latestVersionSeen]
 
     /// Before the rename every key began with "pastel.". Moves each old value to its

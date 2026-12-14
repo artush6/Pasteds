@@ -39,6 +39,9 @@ struct ClipMenu: View {
         if let group = activeGroup {
             Button("Remove from \(group.name)") { selection.forEach { store.remove($0, from: group) } }
         }
+        if let bundleID = clip.bundleID, let app = clip.appName {
+            Button("Never Save from \(app)", systemImage: "eye.slash") { AppSettings.shared.ignore(bundleID: bundleID) }
+        }
         Divider()
         Button(count > 1 ? "Delete \(count) Clips Everywhere" : "Delete Everywhere", role: .destructive) {
             actions.delete(selection)

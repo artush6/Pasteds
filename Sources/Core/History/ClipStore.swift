@@ -10,7 +10,9 @@ final class ClipStore: ObservableObject {
     @Published private(set) var groups: [ClipGroup] = []
 
     /// Saved group items do not count toward the rolling history limit.
-    let maxItems = 500
+    private(set) var maxItems = 500
+    /// Ungrouped clips older than this many seconds are removed. Nil keeps them.
+    private(set) var maxAge: TimeInterval?
     let baseURL: URL
     let imagesURL: URL
     let richTextURL: URL
@@ -112,6 +114,15 @@ final class ClipStore: ObservableObject {
         save()
     }
 
+    /// Applies the history limit and lifetime now, and to every later copy.
+    func applyRetention(maxItems: Int, maxAge: TimeInterval?, now: Date = Date()) {
+        self.maxItems = maxItems
+        self.maxAge = maxAge
+        let before = clips.count
+        trimHistory(now: now)
+        if clips.count != before { save() }
+    }
+
     // MARK: Groups
 
     @discardableResult
@@ -198,13 +209,15 @@ final class ClipStore: ObservableObject {
         return name
     }
 
-    private func trimHistory() {
+    private func trimHistory(now: Date = Date()) {
         let savedIDs = savedClipIDs
+        let cutoff = maxAge.map { now.addingTimeInterval(-$0) }
         var ordinaryCount = 0
         clips = clips.filter { clip in
             if savedIDs.contains(clip.id) { return true }
             ordinaryCount += 1
-            guard ordinaryCount > maxItems else { return true }
+            let expired = cutoff.map { clip.date < $0 } ?? false
+            guard ordinaryCount > maxItems || expired else { return true }
             deleteFiles(of: clip)
             return false
         }

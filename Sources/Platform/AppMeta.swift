@@ -23,6 +23,13 @@ final class AppMeta {
         return info
     }
 
+    /// The app's display name ("Safari"), or nil when it isn't installed.
+    func name(for bundleID: String) -> String? {
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return nil }
+        let name = FileManager.default.displayName(atPath: url.path)
+        return name.hasSuffix(".app") ? String(name.dropLast(4)) : name
+    }
+
     /// Saturation-weighted average color of an icon, kept in a range white text reads well on.
     private static func tint(of image: NSImage) -> NSColor {
         let side = 24

@@ -6,6 +6,7 @@ import ServiceManagement
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let store = ClipStore.shared
     private var watcher: PasteboardWatcher!
+    private var retention: HistoryRetention!
     private var panel: PanelController!
     private var hotKey: HotKey!
     private var statusItem: NSStatusItem!
@@ -17,6 +18,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         AppSettings.shared.applyAppearance()
         setUpMainMenu()
+        retention = HistoryRetention(store: store, settings: .shared)
+        retention.start()
         watcher = PasteboardWatcher(store: store)
         watcher.start()
         panel = PanelController(store: store, watcher: watcher)
@@ -41,6 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        if AppSettings.shared.clearOnQuit { store.clear() }
         store.flushPendingWrites()
     }
 

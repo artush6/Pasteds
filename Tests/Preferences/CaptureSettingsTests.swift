@@ -40,6 +40,18 @@ struct CaptureSettingsTests {
         copy("Capture works again")
         poll()
         precondition(store.clips.count == 2 && store.clips.first?.text == "Capture works again")
-        print("PASS: pause excludes copies before and between polling ticks; resume records only fresh copies")
+
+        // Copies are attributed to the app in front. Ignoring that app skips them.
+        if let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier {
+            settings.ignore(bundleID: front)
+            copy("Copied in an ignored app")
+            poll()
+            precondition(store.clips.count == 2, "Copies from ignored apps must not be saved")
+            settings.ignoredApps.removeAll { $0 == front }
+            copy("Copied after un-ignoring")
+            poll()
+            precondition(store.clips.first?.text == "Copied after un-ignoring")
+        }
+        print("PASS: pause excludes copies before and between polling ticks; resume records only fresh copies; ignored apps are skipped")
     }
 }

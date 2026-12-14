@@ -10,6 +10,18 @@ struct AppSettingsTests {
         precondition(fresh.theme == .system)
         precondition(!fresh.pauseCapture)
         precondition(fresh.pasteSeparator == .newline)
+        precondition(fresh.ignoredApps == AppSettings.defaultIgnoredApps, "Password managers are ignored by default")
+        precondition(fresh.historyLimit == .fiveHundred && fresh.historyLifetime == .forever && !fresh.clearOnQuit)
+        fresh.ignoredApps = []
+        fresh.ignore(bundleID: "com.example.Bank")
+        fresh.ignore(bundleID: "com.example.Bank")
+        fresh.historyLimit = .hundred
+        fresh.historyLifetime = .week
+        fresh.clearOnQuit = true
+        let reloaded = AppSettings(defaults: defaults, appliesAppearance: false)
+        precondition(reloaded.ignoredApps == ["com.example.Bank"], "An emptied list stays empty and holds no duplicates")
+        precondition(reloaded.historyLimit == .hundred && reloaded.historyLifetime == .week && reloaded.clearOnQuit)
+        precondition(HistoryLifetime.day.duration == 86_400 && HistoryLifetime.forever.duration == nil)
         fresh.theme = .dark
         fresh.pauseCapture = true
         fresh.pasteSeparator = .blankLine
@@ -42,6 +54,6 @@ struct AppSettingsTests {
         // A value already saved under the new key wins over a stale old one.
         legacy.set("light", forKey: "pastel.appearance")
         precondition(AppSettings(defaults: legacy, appliesAppearance: false).theme == .dark)
-        print("PASS: preference defaults, roundtrip persistence, invalid-value fallback, theme mappings, paste separators, and legacy key migration")
+        print("PASS: preference defaults, roundtrip persistence, invalid-value fallback, theme mappings, paste separators, ignored apps, history limits, and legacy key migration")
     }
 }

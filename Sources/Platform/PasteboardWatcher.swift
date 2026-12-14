@@ -62,6 +62,7 @@ final class PasteboardWatcher {
         let app = NSWorkspace.shared.frontmostApplication
         let appName = app?.localizedName
         let bundleID = app?.bundleIdentifier
+        if let bundleID, settings.ignoredApps.contains(bundleID) { return }
 
         func make(_ kind: ClipKind, hash: String) -> Clip {
             Clip(kind: kind, hash: hash, date: Date(), appName: appName, bundleID: bundleID)

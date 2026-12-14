@@ -1,6 +1,7 @@
 import AppKit
 import ServiceManagement
 import SwiftUI
+import UniformTypeIdentifiers
 
 @MainActor
 final class SettingsController: NSObject, ObservableObject, NSWindowDelegate {
@@ -11,6 +12,10 @@ final class SettingsController: NSObject, ObservableObject, NSWindowDelegate {
     @Published private(set) var systemError: String?
     @Published var shortcutDescription = "⇧⌘V"
     private var window: NSWindow?
+    /// Tall enough for most sections, short enough for a small laptop screen. The rest scrolls.
+    static var windowHeight: CGFloat {
+        min(760, (NSScreen.main?.visibleFrame.height ?? 800) - 60)
+    }
     private var activationObserver: NSObjectProtocol?
 
     private override init() {
@@ -28,7 +33,7 @@ final class SettingsController: NSObject, ObservableObject, NSWindowDelegate {
             let host = NSHostingView(rootView: SettingsView(settings: .shared, controller: self))
             // Content runs under the transparent title bar; the header leaves room for the window buttons.
             host.safeAreaRegions = []
-            let window = NSWindow(contentRect: NSRect(origin: .zero, size: host.fittingSize),
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 540, height: Self.windowHeight),
                                   styleMask: [.titled, .closable, .fullSizeContentView],
                                   backing: .buffered, defer: false)
             window.title = "Pasteds Settings"
@@ -77,6 +82,22 @@ final class SettingsController: NSObject, ObservableObject, NSWindowDelegate {
     }
 
     func openLoginItems() { SMAppService.openSystemSettingsLoginItems() }
+
+    /// Lets the user pick apps in /Applications whose copies are never saved.
+    func chooseAppsToIgnore() {
+        guard let window else { return }
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.application]
+        panel.allowsMultipleSelection = true
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        panel.prompt = "Ignore"
+        panel.message = "Copies made in the chosen apps won’t be saved."
+        panel.beginSheetModal(for: window) { response in
+            guard response == .OK else { return }
+            let ids = panel.urls.compactMap { Bundle(url: $0)?.bundleIdentifier }
+            MainActor.assumeIsolated { ids.forEach(AppSettings.shared.ignore(bundleID:)) }
+        }
+    }
 
     func clearHistory() {
         guard let window else { return }
