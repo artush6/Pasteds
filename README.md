@@ -99,6 +99,16 @@ History, images and formatted text live in `~/Library/Application Support/Pasted
 
 ## Development
 
+New to the code? Start with these. They explain the app for a person, not just for tools:
+
+| Read | To learn |
+| --- | --- |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How the app is put together: its parts, what starts what, threads, permissions, build and release |
+| [docs/CODEBASE_MAP.md](docs/CODEBASE_MAP.md) | Which file does what, and step-by-step recipes for common changes |
+| [docs/DATA_FLOW.md](docs/DATA_FLOW.md) | What happens when you copy, open the shelf, paste, drag; what is stored on disk |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Why things are built this way, and what not to change lightly |
+| [AGENTS.md](AGENTS.md) | The working rules: commands, folder layout, where new code goes, file rules |
+
 ```sh
 ./scripts/test_store.sh
 ./scripts/test_settings.sh
