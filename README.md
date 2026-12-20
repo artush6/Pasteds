@@ -85,7 +85,9 @@ Drag a clip, or a selection of text clips, into any app that accepts text, image
 
 Selected clips are pasted in their visible order. Text and links become one text block, joined with a new line, blank line, or space according to Settings. Files remain a native selection of file URLs, so Finder can paste them together.
 
-Images and mixed selections become one rich-text document with image attachments. Apps that accept RTFD receive the mixed content; plain-text destinations receive text and file paths, with `[Image]` marking image positions. Rich-text support varies by destination app. Missing files or images produce an error without replacing your existing clipboard.
+Several images are pasted as separate pictures, the way Photos copies them, so chat apps, browsers, Mail, Notes and Finder receive every image. A few apps take only the first picture from such a paste; they do the same with images copied in Photos.
+
+Mixed selections (text with images or files) become one rich-text document with image attachments. Apps that accept RTFD receive the mixed content; plain-text destinations receive text and file paths, with `[Image]` marking image positions. Rich-text support varies by destination app. Missing files or images produce an error without replacing your existing clipboard.
 
 ### Keeping clips in groups
 

@@ -47,8 +47,8 @@ Return, double-click, ⌘1–9, or "Paste" in a menu all end up in `PanelControl
    | One text clip | The plain text, plus the original RTF/HTML exactly as the source app wrote it (unless ⌥ for plain text). |
    | Several text clips | All the text joined with the separator from Settings (new line, blank line or space). If any had formatting, also one combined RTF. |
    | Only files | Each file URL as its own item, duplicates removed, so Finder pastes them all. |
-   | One image | PNG and TIFF data. |
-   | Anything mixed | One RTFD document with text, file paths as links, and images inline, plus a plain-text version with `[Image]` where images were. |
+   | Only images (one or several) | One item per image, each with PNG and TIFF data, in the selected order. No text version. |
+   | Anything mixed (text with images or files) | One RTFD document with text, file paths as links, and images inline, plus a plain-text version with `[Image]` where images were. |
 
 4. `watcher.syncChangeCount()` tells the watcher this change was Pasteds itself, so it isn't saved as a new copy.
 5. The pasted clips are bumped to the top of history, in reverse so they keep their visible order.

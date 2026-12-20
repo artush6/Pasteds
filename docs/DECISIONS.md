@@ -221,3 +221,17 @@ Breaking this silently empties someone's history.
 **Chosen:** The working rules (commands, layout, where code goes, file rules) live in `AGENTS.md`. `CLAUDE.md` contains just `@AGENTS.md`, which Claude Code reads as "include that file". Explanations for people live in `docs/`.
 
 **Why:** Claude Code reads `CLAUDE.md`; Codex and other tools read `AGENTS.md`. One file means the rules can't drift apart. Splitting rules (short, for every session) from explanations (long, read when needed) keeps agent context small and gives people a real manual.
+
+## 22. Several images paste as separate image items, not one RTFD document
+
+*2026-12-20*
+
+**Chosen:** When every selected clip is an image, `Paster.write` puts one pasteboard item per image on the clipboard, each with PNG and TIFF data and no text. Mixed selections still become one RTFD document (unchanged).
+
+**Why:** Before, several images became one RTFD document plus the plain text `[Image]` for each. Only rich-text editors such as TextEdit read RTFD. Browsers, chat apps and plain fields fell back to the text, so people pasted `[Image]\n[Image]` instead of their pictures. Tested in WebKit: with RTFD a page's paste event received no files; with one PNG/TIFF item per image it received every image. TextEdit's text view still inserts all of them. This is also how Photos copies several pictures, so apps already expect it.
+
+**Cost:** Apps that read only the first pasteboard item paste only the first image. WebKit's built-in handling of a plain editable area does this; pages that handle paste themselves (most chat and upload pages) get all of them. A clipboard of only images has no text version, so a plain-text field pastes nothing rather than `[Image]`.
+
+**Rejected:** File URLs to the stored PNGs (WebKit exposed only the first file, and Finder would paste files named by UUID). Adding the RTFD document to the first item as well (pages then also received an HTML version next to the files, and could insert that instead of uploading the images).
+
+**Reconsider if:** an important app turns out to read only RTFD for images, or to take only the first item where it used to take all images from the RTFD document.

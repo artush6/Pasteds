@@ -60,11 +60,17 @@ enum Paster {
             // File URLs remain separate native pasteboard items so Finder can paste all of them.
             var seen = Set<URL>()
             objects = contents.flatMap(\.fileURLs).filter { seen.insert($0).inserted }.map { $0 as NSURL }
-        } else if contents.count == 1, case let .image(data, image) = contents[0] {
-            let item = NSPasteboardItem()
-            guard item.setData(data, forType: .png), let tiff = image.tiffRepresentation,
-                  item.setData(tiff, forType: .tiff) else { return false }
-            objects = [item]
+        } else if contents.allSatisfy(\.isImage) {
+            // One item per image, each with PNG and TIFF, the way Photos copies several pictures.
+            // Browsers, chat apps and Finder only take images from items like these (see DECISIONS.md).
+            var items: [NSPasteboardItem] = []
+            for case let .image(data, image) in contents {
+                let item = NSPasteboardItem()
+                guard item.setData(data, forType: .png), let tiff = image.tiffRepresentation,
+                      item.setData(tiff, forType: .tiff) else { return false }
+                items.append(item)
+            }
+            objects = items
         } else {
             // A single rich document keeps images interleaved with text in the selected order.
             // Plain text destinations receive text, file paths, and explicit image placeholders.
@@ -122,6 +128,7 @@ enum Paster {
 
         var isText: Bool { if case .text = self { return true }; return false }
         var isFiles: Bool { if case .files = self { return true }; return false }
+        var isImage: Bool { if case .image = self { return true }; return false }
         var fileURLs: [URL] { if case let .files(urls) = self { return urls }; return [] }
         var richText: RichText? { if case let .text(_, rich) = self { return rich }; return nil }
         /// Formatted when a formatted copy exists, plain otherwise.

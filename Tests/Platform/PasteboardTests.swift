@@ -79,15 +79,21 @@ struct PasteboardTests {
         precondition(plainDestination.readSelection(from: board))
         precondition(plainDestination.string == board.string(forType: .string),
                      "Plain-text editors must receive the explicit fallback for every selected clip")
-        precondition(write([image, image]))
-        let imageRich = try NSAttributedString(data: board.data(forType: .rtfd)!,
-            options: [.documentType: NSAttributedString.DocumentType.rtfd], documentAttributes: nil)
-        var imageAttachments = 0
-        imageRich.enumerateAttribute(.attachment, in: NSRange(location: 0, length: imageRich.length)) { value, _, _ in
-            if value is NSTextAttachment { imageAttachments += 1 }
-        }
-        precondition(imageAttachments == 2, "Image batches must preserve every image")
-        precondition(board.data(forType: .png) == nil, "Offering only the first image as PNG would let target apps silently discard the rest")
+        // Several images go on the clipboard the way Photos copies them: one item per image, each with
+        // PNG and TIFF. Browsers, chat apps and Finder read images only from items like these; an RTFD
+        // document reached them as the text "[Image]" (or nothing) instead of pictures.
+        for x in 0..<2 { for y in 0..<2 { bitmap.setColor(.blue, atX: x, y: y) } }
+        let bluePNG = bitmap.representation(using: .png, properties: [:])!
+        try bluePNG.write(to: store.imagesURL.appendingPathComponent("blue.png"))
+        let blue = Clip(kind: .image, imageName: "blue.png", imageWidth: 2, imageHeight: 2, hash: "blue", date: Date())
+        precondition(write([image, blue]))
+        let imageItems = board.pasteboardItems ?? []
+        precondition(imageItems.count == 2, "Every selected image must be its own pasteboard item")
+        precondition(imageItems.map { $0.data(forType: .png) } == [png, bluePNG], "Images must keep their order and exact PNG data")
+        precondition(imageItems.allSatisfy { $0.data(forType: .tiff).flatMap(NSImage.init(data:)) != nil },
+                     "Every image item needs TIFF too, for apps that only read TIFF")
+        precondition(board.data(forType: .rtfd) == nil && board.string(forType: .string) == nil,
+                     "An image batch must not offer an \"[Image]\" text fallback that apps paste instead of the pictures")
         destination.string = ""
         precondition(destination.readSelection(from: board))
         insertedImages = 0
