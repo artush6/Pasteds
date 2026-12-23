@@ -11,7 +11,7 @@ struct ClipCard: View {
     @State private var hovering = false
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+    private let shape = RoundedRectangle(cornerRadius: ShelfMetrics.cardRadius, style: .continuous)
 
     var body: some View {
         let meta = AppMeta.shared.info(for: clip.bundleID)
@@ -47,20 +47,17 @@ struct ClipCard: View {
                         .foregroundStyle(selected ? Color.white : Color.secondary)
                         .padding(.horizontal, 9).frame(minWidth: 45, minHeight: 26)
                         .background {
-                            RoundedRectangle(cornerRadius: 6)
-                                .fill(selected ? AnyShapeStyle(Accent.fill) : AnyShapeStyle(Color.primary.opacity(0.045)))
-                                // A key that sits slightly proud, like the ⇧⌘V keys on the website.
-                                .shadow(color: selected ? Accent.deep.opacity(0.9) : .clear, radius: 0, y: 2)
+                            RoundedRectangle(cornerRadius: 8)
+                                .fill(selected ? AnyShapeStyle(Accent.flat) : AnyShapeStyle(Color.primary.opacity(0.045)))
                         }
                 }
             }
             .padding(.horizontal, 17).frame(height: 44)
         }
-        .frame(width: 260, height: 244)
+        .frame(width: ShelfMetrics.cardSize.width, height: ShelfMetrics.cardSize.height)
         .background(Color(nsColor: .textBackgroundColor).opacity(colorScheme == .dark ? 0.83 : 0.96))
         .clipShape(shape)
         .overlay(shape.strokeBorder(selected ? Accent.bright : Color.primary.opacity(hovering ? 0.16 : 0.075), lineWidth: selected ? 1.5 : 1))
-        .shadow(color: selected ? Accent.bright.opacity(colorScheme == .dark ? 0.42 : 0.3) : .clear, radius: 12)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: selected)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: hovering)
         .contentShape(shape).onHover { hovering = $0 }

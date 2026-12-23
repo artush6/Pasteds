@@ -29,10 +29,10 @@ macOS has no "clipboard changed" notification, so Pasteds checks a counter.
 2. `show()`:
    - picks the screen under the mouse,
    - remembers the **destination**: the app in front right now, unless it's Pasteds itself,
-   - resets search, filter, selection, editors and preview, and drops the open group if it was deleted,
+   - resets search, content types, selection, Select mode, popovers and preview, and drops the open group if it was deleted,
    - slides the panel up and fades it in (instantly with Reduce Motion),
    - installs the key and click monitors (`PanelController+Input`).
-3. `BarView` shows `PanelController.visibleClips`: the clips of the open group (or all history), filtered by kind and by `Clip.matches(query)`. Search looks at text, file paths, the source app name and text read from images.
+3. `BarView` shows `UIState.visibleClips(in:)`: the clips of the open group (or all history), filtered by the ticked content types (none ticked means all) and by `Clip.matches(query)`. Search looks at text, file paths, the source app name and text read from images.
 
 ## 3. A clip is pasted
 
@@ -76,9 +76,11 @@ Return, double-click, ⌘1–9, or "Paste" in a menu all end up in `PanelControl
 
 ## 6. Clips are dropped on a group or on +
 
-1. `GroupTab` and the **+** button in `BarView` accept drops. `ClipDrop.loadIDs` reads the private clip-ID data; drops from other apps are refused.
+1. `GroupTab`, `GroupRow` and the **+** button in `GroupBar` accept drops. Holding a clip over **N more** opens the full list, so hidden groups can take a drop too; the shelf doesn't fade while the pointer is over that list. `ClipDrop.loadIDs` reads the private clip-ID data; drops from other apps are refused.
 2. On a group: `ClipStore.add(_:to:)` for each clip (no duplicates).
 3. On **+**: the group editor opens; on save, `ClipStore.createGroup` makes the group and the dropped clips are added to it.
+
+**Reordering groups:** dragging a tab (`GroupBar`) or a row (`GroupList`), or Move in their right-click menus, calls `ClipStore.moveGroup(_:to:)` once, on release. The order is the order of the `groups` list in `history.json`, so there is no extra field and older versions read the file as before.
 
 Group names must be non-empty and unique ignoring case (`ClipStore.validatedGroupName`).
 

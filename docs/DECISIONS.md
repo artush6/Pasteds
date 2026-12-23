@@ -235,3 +235,33 @@ Breaking this silently empties someone's history.
 **Rejected:** File URLs to the stored PNGs (WebKit exposed only the first file, and Finder would paste files named by UUID). Adding the RTFD document to the first item as well (pages then also received an HTML version next to the files, and could insert that instead of uploading the images).
 
 **Reconsider if:** an important app turns out to read only RTFD for images, or to take only the first item where it used to take all images from the RTFD document.
+
+## 23. The shelf floats, is solid, and has no glow or gradient
+
+*2026-12-23*
+
+**Chosen:** The shelf sits 12 pt inside the screen's edges with 22 pt corners and a solid background, instead of a square, full-width glass strip. The selected clip has only an orange outline, and orange fills are one flat color (`Accent.flat`). Settings keeps the gradient `Accent.fill`.
+
+**Why:** The full-width strip felt heavy and square, and took 424 pt of the screen; the floating one takes 314. The clips sit 20 pt from the shelf's sides and bottom alike. Glows and gradients were tried and turned down as decoration. A solid background keeps text readable over any wallpaper.
+
+**Cost:** The Dock and wallpaper show in the gap around the shelf.
+
+## 24. One header row of icons; the footer only when it has something to say
+
+*2026-12-23*
+
+**Chosen:** Name, groups and four icons (search, content types, Select, close) share one row. Search opens from its icon, ⌘F or typing. Content types are a small popover where several can be ticked. The footer appears only while several clips are picked or after a failed paste, and the window grows for it.
+
+**Why:** Two rows of labelled buttons plus a permanent row of key hints took more space than the clips needed. Names and shortcuts moved to tooltips.
+
+**Cost:** The clip count and the always-visible key hints are gone, so shortcuts are learned from tooltips and the README.
+
+## 25. Groups stay in the user's own order, with the overflow in a list
+
+*2026-12-23*
+
+**Chosen:** Groups keep the order the user drags them into. The first ones that fit are on the header, the rest are behind **N more**.
+
+**Why:** Sorting by most used or most recent makes tabs move by themselves, so nobody can learn where a group is. A fixed order stays predictable however many groups there are.
+
+**Consequence:** The order is simply the order of `groups` in `history.json`, so the file format didn't change (see #10).

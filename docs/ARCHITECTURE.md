@@ -4,7 +4,7 @@ This explains how the app is put together, for someone opening the code for the 
 
 ## The app in one paragraph
 
-Pasteds runs in the menu bar with no Dock icon. Every 0.35 seconds it looks at the clipboard. When something new was copied, it saves it as a **clip** in a JSON file in Application Support. Pressing ⇧⌘V slides a full-width **shelf** up from the bottom of the screen. The shelf shows the clips; you search, select and press Return, and Pasteds puts the clip back on the clipboard, switches to the app you were in, and presses ⌘V for you.
+Pasteds runs in the menu bar with no Dock icon. Every 0.35 seconds it looks at the clipboard. When something new was copied, it saves it as a **clip** in a JSON file in Application Support. Pressing ⇧⌘V slides a floating **shelf** up from the bottom of the screen. The shelf shows the clips; you search, select and press Return, and Pasteds puts the clip back on the clipboard, switches to the app you were in, and presses ⌘V for you.
 
 ## Words used in the code
 
@@ -81,7 +81,7 @@ On quit, `applicationWillTerminate` clears history if "Clear on quit" is on, the
 ## Who owns what
 
 - `AppDelegate` owns the watcher, retention, indexer, panel controller, hotkey and status item. They live as long as the app.
-- `PanelController` owns the shelf window, its `UIState` (search text, selection, filter, open group…), the `PasteStack` and the `PreviewController`. It is split into three files by concern: the main file (show/hide, paste, copy), `+Input` (keyboard and click handling) and `+Drag` (dragging clips out).
+- `PanelController` owns the shelf window, its `UIState` (search text, selection, content types, open group, which popover is open…), the `PasteStack` and the `PreviewController`. It is split into three files by concern: the main file (show/hide, paste, copy), `+Input` (keyboard and click handling) and `+Drag` (dragging clips out).
 - SwiftUI views never call macOS or the store's writers directly for paste/copy/delete. They get a `ShelfActions` value of closures from `PanelController` and call those. This keeps all the "do something" code in one place.
 - `SettingsController` owns the Settings window. It doesn't know about `HotKey`; `AppDelegate` gives it two closures (`changeShortcut`, `pauseShortcut`) instead.
 
@@ -89,10 +89,13 @@ On quit, `applicationWillTerminate` clears history if "Clear on quit" is on, the
 
 The shelf is an `NSPanel` with `.nonactivatingPanel`. That one flag is the trick behind the whole app: the shelf can take keyboard input **without** becoming the active app, so the app you were typing in stays "the destination" and Pasteds can paste back into it. Other details:
 
+- It floats 12 pt inside the screen's left, right and bottom edges, with rounded corners. Every size is in `ShelfMetrics`, because the window and the view must agree on them.
 - It sits at `.statusBar` level, joins every Space and full-screen apps, and overlaps the Dock (`ShelfPanel.constrainFrameRect` returns the frame unchanged).
-- Its content is SwiftUI (`BarView`) inside an `NSHostingView`, inside an `NSGlassEffectView` for the macOS 26 glass look.
+- Its content is SwiftUI (`BarView`) inside an `NSHostingView`. The window itself is clear; `BarView` draws the solid rounded shape and the window's shadow follows it.
+- It has two heights. While several clips are being picked, or a paste failed, `BarView` sets `UIState.showsFooter` and `PanelController.resizeForFooter` grows the window upwards by the footer's height. The footer is always laid out under the clips and simply uncovered, so nothing else moves. This makes the content taller than the window most of the time, which is why `BarView` pins it to the top.
+- The header (`Header/`) is one row. `HeaderLayout` centres the groups between the name and the icons, and `GroupBarFit` works out how many groups fit from their text widths, before anything is drawn.
 - Keys are handled by an `NSEvent` local monitor in `PanelController+Input`, not by SwiftUI, because the panel must decide per key whether the search field or the shelf gets it.
-- It hides when you click outside it or it loses key focus, except while a menu, a popover editor or a drag is in progress.
+- It hides when you click outside it or it loses key focus, except while a menu, a popover (`UIState.hasOpenPopover`) or a drag is in progress.
 - Show and hide animate (slide 12 pt and fade), and skip the animation when Reduce Motion is on.
 
 ## Threads
@@ -119,7 +122,7 @@ The global hotkey uses Carbon's `RegisterEventHotKey`, which needs **no** permis
 ## Building, testing, releasing
 
 - **No Xcode project, no Swift package.** `build.sh` passes every `.swift` file under `Sources/` to `swiftc` in one call, producing one module. It then assembles `build/Pasteds.app` by hand (Info.plist, icons, license) and signs it ad hoc. `./build.sh install` replaces `/Applications/Pasteds.app` and launches it.
-- **Tests are small programs.** Each `scripts/test_*.sh` compiles only the source folders its test needs plus one file from `Tests/`, runs it, and prints `PASS: …`. Failures stop at a `precondition`. They use throwaway folders, preference suites and named pasteboards, so they never touch your real history or clipboard. `test_keyboard.sh` and `preview.sh` compile everything except `App/` and need a logged-in screen.
+- **Tests are small programs.** Each `scripts/test_*.sh` compiles only the source folders its test needs plus one file from `Tests/`, runs it, and prints `PASS: …`. Failures stop at a `precondition`. They use throwaway folders, preference suites and named pasteboards, so they never touch your real history or clipboard. `test_keyboard.sh`, `test_shelf.sh` and `preview.sh` compile everything except `App/` and need a logged-in screen.
 - **Preview app.** `scripts/preview.sh` builds a separate "Pasteds Preview" app with sample clips (`Tests/Preview/PreviewMain.swift`), for looking at the UI and taking screenshots without touching real data.
 - **Release.** `scripts/release.sh` builds a universal (Apple silicon + Intel) app, makes the drag-to-install DMG, and with `--publish` tags `v<version>` and uploads it to GitHub Releases. Installed copies learn about the new version by reading `Resources/Info.plist` on GitHub's `main` branch.
 

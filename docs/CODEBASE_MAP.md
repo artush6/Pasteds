@@ -14,16 +14,22 @@ All paths are under `Sources/` unless they start with `Tests/`, `scripts/` or `R
 | What search matches | `Clip.matches` in `Core/History/Clip.swift` |
 | How a clip is put back on the clipboard (formatting, several clips, images, files) | `Platform/Paster.swift` |
 | The ⌘V that Pasteds sends into the other app | `Paster.sendPasteKeystroke` in `Platform/Paster.swift`, timing in `PanelController.paste` |
-| Opening and closing the shelf, its size, animation | `Shelf/PanelController.swift` |
+| Opening and closing the shelf, its position, animation | `Shelf/PanelController.swift` |
+| The shelf's sizes: margins, corners, height, cards | `Shelf/ShelfMetrics.swift` |
 | Any keyboard shortcut inside the shelf (arrows, Return, Esc, ⌘1–9, Tab, Space…) | `Shelf/PanelController+Input.swift` |
-| The shelf's layout: toolbar, search field, group tabs, clip row, empty state | `Shelf/BarView.swift` |
+| The shelf's overall layout, clip row, empty state | `Shelf/BarView.swift` |
+| The header: name, "Paused" and update chips | `Shelf/Header/ShelfHeader.swift` |
+| The header's icons and the search field | `Shelf/Header/ShelfControls.swift`, look in `IconControl.swift` |
+| The content type popover | `Shelf/Header/TypeSelector.swift` |
+| Which groups fit on the header, "N more" | `Shelf/Header/GroupBar.swift`, the rule in `GroupBarFit.swift` |
+| The list of every group, dragging them into order | `Shelf/Header/GroupList.swift`, `GroupRow.swift` |
 | One clip card (header color, app icon, text/image/file body) | `Shelf/ClipCard.swift` |
 | The right-click menu on a clip | `Shelf/ClipMenu.swift` |
-| The bottom row (key hints, errors, "Paste N" / "One by One") | `Shelf/ShelfFooter.swift` |
-| Selection, search text, filter, open group | `Shelf/UIState.swift` |
-| Group tabs, the group name/color popover | `Shelf/GroupTab.swift`, `Shelf/GroupEditor.swift`, colors in `Shelf/GroupColor+Tint.swift` |
+| The row under the clips while picking several ("Paste N", "One by One") or after an error | `Shelf/ShelfFooter.swift` |
+| Selection, search text, content types, open group, open popovers | `Shelf/UIState.swift` |
+| Group tabs, the group name/color popover | `Shelf/Header/GroupTab.swift`, `Shelf/Header/GroupEditor.swift`, colors in `Shelf/GroupColor+Tint.swift` |
 | Dragging clips out to other apps | `Shelf/PanelController+Drag.swift`, `Shelf/ClipDragItem.swift` |
-| Dropping clips onto a group or **+** | `Shelf/ClipDrop.swift`, used by `GroupTab` and `BarView` |
+| Dropping clips onto a group or **+** | `Shelf/ClipDrop.swift`, used by `GroupTab`, `GroupRow` and `GroupBar` |
 | The Space preview window | `Shelf/Preview/` |
 | The text editor popover | `Shelf/ClipEditor.swift` |
 | Trim / case / JSON / link-cleaning transforms | `Core/Transforms/TextTransform.swift` |
@@ -89,10 +95,15 @@ All paths are under `Sources/` unless they start with `Tests/`, `scripts/` or `R
 | `Shelf/PanelController+Input.swift` | Every key and click while the shelf is open. |
 | `Shelf/PanelController+Drag.swift` | Fades the shelf out of the way while a clip is dragged out. |
 | `Shelf/ShelfPanel.swift` | The `NSPanel` subclass: can become key, overlaps the Dock, never beeps. |
-| `Shelf/UIState.swift` | Search text, selection (single, ⌘-click, ⇧-range), filter, open group, editor/preview flags, paste error. |
+| `Shelf/UIState.swift` | Search text, selection (single, ⌘-click, ⇧-range, Select), content types, open group, popover/preview flags, paste error, and which clips are visible. |
+| `Shelf/ShelfMetrics.swift` | Every size of the shelf, shared by its window and its views. |
 | `Shelf/ShelfActions.swift` | The closures views call to paste, copy, delete, drag, preview, edit. |
-| `Shelf/BarView.swift` | The shelf's whole layout. |
-| `Shelf/ClipCard.swift`, `ClipMenu.swift`, `ClipEditor.swift`, `ShelfFooter.swift`, `GroupTab.swift`, `GroupEditor.swift`, `KeyHint.swift` | Parts of the shelf. |
+| `Shelf/BarView.swift` | The shelf's shape, the clip row and the empty state; puts the header and footer around them. |
+| `Shelf/ClipCard.swift`, `ClipMenu.swift`, `ClipEditor.swift`, `ShelfFooter.swift`, `KeyHint.swift` | Parts of the shelf. |
+| `Shelf/Header/ShelfHeader.swift`, `HeaderLayout.swift` | The header row, and the layout that keeps the groups centred. |
+| `Shelf/Header/ShelfControls.swift`, `IconControl.swift`, `TypeSelector.swift` | Search, content types, Select and close; one icon button; the type popover. |
+| `Shelf/Header/GroupBar.swift`, `GroupTab.swift`, `GroupBarFit.swift` | History and the groups that fit, dragging them into order, **N more** and **+**. |
+| `Shelf/Header/GroupList.swift`, `GroupRow.swift`, `GroupEditor.swift` | The list of every group; the name and color editor. |
 | `Shelf/ClipDragItem.swift`, `ClipDrop.swift` | What a dragged clip carries; reading clips dropped on a group. |
 | `Shelf/Preview/PreviewController.swift` | The floating preview window above the shelf. |
 | `Shelf/Preview/ClipPreviewView.swift`, `RichTextView.swift`, `FilePreview.swift` | What the preview shows: formatted text, full image, or Quick Look. |
@@ -133,8 +144,8 @@ Each recipe ends the same way: `./build.sh` with zero warnings, run the matching
 
 1. Add a branch in `handle(_:)` in `Shelf/PanelController+Input.swift`. Return `nil` when the key is used, `event` to let it through to the search field.
 2. Mind the order: ⌘ shortcuts are checked first, then plain keys, then typing-to-search.
-3. Add it to the shortcut table in `README.md`, and to `KeyHint`s in `ShelfFooter` if it should be visible.
-4. Add a case to `Tests/Shelf/KeyboardTests.swift`.
+3. Add it to the shortcut table in `README.md`, and to the `hint` of its icon in `Shelf/Header/ShelfControls.swift` if it has one.
+4. Add a case to `Tests/Shelf/KeyboardTests.swift`, or to `ShelfTests.swift` if it needs the shelf's real view.
 
 ### Add an item to the clip's right-click menu
 

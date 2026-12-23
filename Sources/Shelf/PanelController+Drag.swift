@@ -26,12 +26,19 @@ extension PanelController {
             endDrag()
             return
         }
-        if !isSteppedAside, !panel.frame.contains(NSEvent.mouseLocation) { stepAside() }
+        if !isSteppedAside, !isOverShelf(NSEvent.mouseLocation) { stepAside() }
+    }
+
+    /// The group list opens above the shelf during a drag, and clips can be dropped on it too.
+    private func isOverShelf(_ point: NSPoint) -> Bool {
+        if panel.frame.contains(point) { return true }
+        return ui.isListingGroups && (panel.childWindows ?? []).contains { $0.frame.contains(point) }
     }
 
     private func stepAside() {
         isSteppedAside = true
         ui.isPreviewing = false
+        ui.isListingGroups = false
         panel.ignoresMouseEvents = true
         fade(to: 0, duration: 0.16)
     }

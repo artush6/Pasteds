@@ -23,12 +23,12 @@ final class PanelController: NSObject, NSWindowDelegate {
     private var displayID: CGDirectDisplayID?
     private var preview: PreviewController!
     private var previewObserver: AnyCancellable?
+    private var footerObserver: AnyCancellable?
     /// Polls the mouse while a clip is dragged out (see PanelController+Drag).
     var dragWatch: Timer?
     /// The shelf is faded out of the way of a drag.
     var isSteppedAside = false
 
-    private let barHeight: CGFloat = 424
     private var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
     init(store: ClipStore, watcher: PasteboardWatcher) {
@@ -41,6 +41,10 @@ final class PanelController: NSObject, NSWindowDelegate {
         previewObserver = ui.$isPreviewing.removeDuplicates().sink { [weak self] showing in
             guard let self else { return }
             if showing && self.selectedClip != nil { self.preview.show(above: self.panel.frame) } else { self.preview.hide() }
+        }
+        // The view reports the footer while SwiftUI is updating, so the window resizes just after.
+        footerObserver = ui.$showsFooter.removeDuplicates().dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in
+            MainActor.assumeIsolated { self?.resizeForFooter() }
         }
         let notifications = NotificationCenter.default
         menuObservers = [
@@ -61,11 +65,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         }
     }
 
-    var visibleClips: [Clip] {
-        store.clips(in: ui.groupID).filter { clip in
-            (ui.filter == nil || clip.kind == ui.filter) && clip.matches(ui.query)
-        }
-    }
+    var visibleClips: [Clip] { ui.visibleClips(in: store) }
 
     /// The clip the keyboard cursor is on.
     var selectedClip: Clip? {
@@ -74,7 +74,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     }
 
     private func buildPanel() {
-        let panel = ShelfPanel(contentRect: NSRect(x: 0, y: 0, width: 1200, height: barHeight),
+        let panel = ShelfPanel(contentRect: NSRect(x: 0, y: 0, width: 1200, height: ShelfMetrics.height),
                                 styleMask: [.nonactivatingPanel, .borderless, .fullSizeContentView],
                                 backing: .buffered, defer: false)
         panel.isFloatingPanel = true
@@ -87,6 +87,8 @@ final class PanelController: NSObject, NSWindowDelegate {
         panel.isMovable = false
         panel.animationBehavior = .none
         panel.delegate = self
+        // The shelf never activates Pasteds, and its icons need their tooltips.
+        panel.allowsToolTipsWhenApplicationIsInactive = true
         panel.isReleasedWhenClosed = false
 
         let actions = ShelfActions(
@@ -103,10 +105,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         let root = BarView(store: store, ui: ui, actions: actions)
         let host = NSHostingView(rootView: root)
         host.sizingOptions = []
-        let glass = NSGlassEffectView()
-        glass.cornerRadius = 0
-        glass.contentView = host
-        panel.contentView = glass
+        panel.contentView = host
         self.panel = panel
     }
 
@@ -125,21 +124,21 @@ final class PanelController: NSObject, NSWindowDelegate {
         guard let screen = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) })
                 ?? NSScreen.main else { return }
         displayID = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
-        let target = frame(for: screen)
-
         let frontmost = NSWorkspace.shared.frontmostApplication
         destination = frontmost?.processIdentifier == ProcessInfo.processInfo.processIdentifier ? nil : frontmost
-        ui.query = ""
-        ui.filter = nil
+        ui.closeSearch()
+        ui.kinds = []
+        ui.isMultiSelecting = false
+        ui.showsFooter = false
         ui.resetSelection(in: visibleClips)
         ui.scrollToStartRequest = UUID()
-        ui.isEditingGroup = false
-        ui.editingClipID = nil
+        ui.closePopovers()
         ui.isPreviewing = false
         if let id = ui.groupID, !store.groups.contains(where: { $0.id == id }) { ui.groupID = nil }
         isHiding = false
         transition += 1
 
+        let target = frame(for: screen)
         panel.setFrame(reduceMotion ? target : target.offsetBy(dx: 0, dy: -12), display: false)
         panel.alphaValue = reduceMotion ? 1 : 0
         panel.makeKeyAndOrderFront(nil)
@@ -160,8 +159,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         transition += 1
         let currentTransition = transition
         removeMonitors()
-        ui.isEditingGroup = false
-        ui.editingClipID = nil
+        ui.closePopovers()
         ui.isPreviewing = false
         guard animated && !reduceMotion else {
             isHiding = false
@@ -186,17 +184,42 @@ final class PanelController: NSObject, NSWindowDelegate {
         })
     }
 
+    /// Floats just inside the screen's left, right and bottom edges.
     private func frame(for screen: NSScreen) -> NSRect {
-        NSRect(x: screen.frame.minX, y: screen.frame.minY,
-               width: screen.frame.width, height: min(barHeight, screen.frame.height))
+        let room = screen.frame.insetBy(dx: ShelfMetrics.margin, dy: ShelfMetrics.margin)
+        let height = ShelfMetrics.height + (ui.showsFooter ? ShelfMetrics.footerHeight : 0)
+        return NSRect(x: room.minX, y: room.minY, width: room.width, height: min(height, room.height))
+    }
+
+    private var currentScreen: NSScreen? {
+        NSScreen.screens.first {
+            ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID) == displayID
+        } ?? NSScreen.main
     }
 
     private func repositionForScreenChange() {
-        guard panel.isVisible, !isHiding else { return }
-        let screen = NSScreen.screens.first {
-            ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID) == displayID
-        } ?? NSScreen.main
-        if let screen { panel.setFrame(frame(for: screen), display: true) }
+        guard panel.isVisible, !isHiding, let screen = currentScreen else { return }
+        panel.setFrame(frame(for: screen), display: true)
+    }
+
+    /// Grows upwards to show the footer, or shrinks back. The view keeps its content at the top.
+    private func resizeForFooter() {
+        guard panel.isVisible, !isHiding, let screen = currentScreen else { return }
+        let target = frame(for: screen)
+        if preview.isVisible { preview.show(above: target) }
+        guard !reduceMotion else {
+            panel.setFrame(target, display: true)
+            panel.invalidateShadow()
+            return
+        }
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = 0.2
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            panel.animator().setFrame(target, display: true)
+        }, completionHandler: { [weak self] in
+            // The window's shadow follows its rounded shape, which just changed.
+            MainActor.assumeIsolated { self?.panel.invalidateShadow() }
+        })
     }
 
     func windowDidResignKey(_ notification: Notification) {
@@ -204,7 +227,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         // announce menu tracking before deciding this was an outside interaction.
         DispatchQueue.main.async { [weak self] in
             guard let self, !self.panel.isKeyWindow, !self.isSteppedAside,
-                  !self.ui.isEditing, !self.isTrackingMenu else { return }
+                  !self.ui.hasOpenPopover, !self.isTrackingMenu else { return }
             self.hide()
         }
     }

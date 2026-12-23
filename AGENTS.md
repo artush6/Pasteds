@@ -1,6 +1,6 @@
 # Pasteds: rules for coding agents
 
-A native macOS menu-bar clipboard manager. ⇧⌘V opens a shelf of clipboard history along the bottom of the screen, where clips can be searched, grouped and pasted back into the frontmost app. It is written in Swift with SwiftUI and AppKit and targets macOS 26. There is no Xcode project and no Swift package: plain `swiftc` scripts build everything.
+A native macOS menu-bar clipboard manager. ⇧⌘V opens a floating shelf of clipboard history at the bottom of the screen, where clips can be searched, grouped and pasted back into the frontmost app. It is written in Swift with SwiftUI and AppKit and targets macOS 26. There is no Xcode project and no Swift package: plain `swiftc` scripts build everything.
 
 This file holds the rules for anyone, human or agent, changing the code. `CLAUDE.md` only imports it, so Claude Code and Codex read the same rules. The explanations live in `docs/`:
 
@@ -22,11 +22,12 @@ Run from the repository root.
 | Build `build/Pasteds.app` | `./build.sh` |
 | Build universal (arm64 + x86_64) | `ARCHS="arm64 x86_64" ./build.sh` |
 | Build, install to /Applications and launch | `./build.sh install` (quits and replaces the installed copy) |
-| Run a disposable preview app with sample history | `./scripts/preview.sh` (`--empty`, `--dark`, `--light`, `--settings`, `--state=group\|multi\|search\|preview`) |
+| Run a disposable preview app with sample history | `./scripts/preview.sh` (`--empty`, `--dark`, `--light`, `--settings`, `--state=group\|multi\|search\|types\|groups\|preview`, `--many-groups`) |
 | Test history storage | `./scripts/test_store.sh` |
 | Test preferences and capture pausing | `./scripts/test_settings.sh` |
 | Test writing clips to the pasteboard | `./scripts/test_pasteboard.sh` |
 | Test shelf keyboard and selection | `./scripts/test_keyboard.sh` (needs the logged-in display) |
+| Test the shelf's window, search, Select and header | `./scripts/test_shelf.sh` (needs the logged-in display) |
 | Test update checks | `./scripts/test_updates.sh` |
 | Test text transforms | `./scripts/test_transforms.sh` |
 | Test reading text in images | `./scripts/test_ocr.sh` |
@@ -53,8 +54,11 @@ Sources/
                        PasteKeyMonitor (notices ⌘V in other apps), TextRecognizer (Vision OCR), AppMeta
   Brand/               Accent colors, app Mark, Wordmark: shared by Shelf and Settings
   Shelf/               The clipboard panel feature: PanelController (+Input for keys and clicks, +Drag for
-                       dragging clips out), ShelfPanel window, UIState, ShelfActions, BarView and its
-                       subviews (ClipCard, ClipMenu, ShelfFooter, ClipEditor), ClipDragItem, ClipDrop
+                       dragging clips out), ShelfPanel window, ShelfMetrics (every size), UIState,
+                       ShelfActions, BarView and its subviews (ClipCard, ClipMenu, ShelfFooter,
+                       ClipEditor), ClipDragItem, ClipDrop
+    Header/            The one header row: ShelfHeader, the icon controls, search and type selector, the
+                       group bar, the full group list and the group editor
     Preview/           The Space preview: PreviewController (floating panel) and its views
   PasteStack/          Paste One by One: each ⌘V in another app pastes the next selected clip
   ImageText/           ImageTextIndexer: reads text in image clips in the background, for search
@@ -77,12 +81,12 @@ docs/                  The project docs (ARCHITECTURE, CODEBASE_MAP, DATA_FLOW, 
 - **Anything that talks to macOS or an outside service** (pasteboard, hotkeys, Accessibility, Launch Services, Vision, network) goes behind a small type in `Platform/`. Features call that type and never the raw API. The exceptions are `UpdateChecker`'s one GitHub request and `SMAppService` login-item calls, which already live in their features.
 - **Core code that needs two Core areas** (like `HistoryRetention`, which reads Preferences and changes History) gets its own `Core/<area>/` folder, because each test script compiles one area alone: History can't import Preferences, and Preferences can't import History.
 - **Tests** go in `Tests/<same folder as the code>/`, with a script `scripts/test_<area>.sh` that compiles only the folders the test needs.
-- `build.sh`, `test_keyboard.sh` and `preview.sh` find sources by folder, so new files need no script edits. `preview.sh` and `test_keyboard.sh` compile everything except `Sources/App/`.
+- `build.sh`, `test_keyboard.sh`, `test_shelf.sh` and `preview.sh` find sources by folder, so new files need no script edits. The last three compile everything except `Sources/App/`.
 
 ## File rules
 
 - One main type per file, named after it (`ClipStore.swift`). Extensions that split a big type by concern are `Type+Concern.swift` (`PanelController+Input.swift`), and stored properties stay in the main file.
-- Aim for under ~300 lines. Past ~400, split by responsibility. `Shelf/BarView.swift` (~315 lines) is the largest. Its next split should move the toolbar or the group navigation into its own view, as the footer (`ShelfFooter`) and clip menu (`ClipMenu`) already were.
+- Aim for under ~300 lines. Past ~400, split by responsibility. `Shelf/PanelController.swift` (~305 lines) is the largest. Its next split should move the window's size and show/hide into `PanelController+Window.swift`, as keys (`+Input`) and dragging (`+Drag`) already were.
 - Everything is one module. Keep things `private` by default and widen to internal only when another file needs it. `private(set)` is preferred when another file only reads.
 - Conventions in the code:
   - 4-space indentation.

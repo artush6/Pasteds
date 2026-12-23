@@ -14,7 +14,7 @@ final class PreviewDelegate: NSObject, NSApplicationDelegate {
         else { panel?.show(); applyStateArgument() }
     }
 
-    /// `--state=group|multi|search|preview` opens the shelf in that state, for screenshots.
+    /// `--state=group|multi|search|types|groups|preview` opens the shelf in that state, for screenshots.
     private func applyStateArgument() {
         guard let panel, let state = CommandLine.arguments.first(where: { $0.hasPrefix("--state=") })?.dropFirst(8) else { return }
         switch state {
@@ -29,7 +29,13 @@ final class PreviewDelegate: NSObject, NSApplicationDelegate {
         case "preview":
             panel.ui.select(1, in: panel.visibleClips)
             panel.ui.isPreviewing = true
+        case "types":
+            panel.ui.kinds = [.link, .image]
+            panel.ui.isChoosingKinds = true
+        case "groups":
+            panel.ui.isListingGroups = true
         case "search":
+            panel.ui.openSearch()
             panel.ui.query = "notes"
             panel.ui.resetSelection(in: panel.visibleClips)
         default:
@@ -54,6 +60,14 @@ struct PastedsPreview {
         let store = ClipStore(baseURL: directory)
         if !CommandLine.arguments.contains("--empty") {
             addSampleHistory(to: store, in: directory)
+        }
+        if CommandLine.arguments.contains("--many-groups") {
+            let names = ["Invoices", "Code snippets", "Email replies", "Recipes", "Addresses", "Client Aurora",
+                         "Reading list", "Travel", "Receipts", "Meeting notes", "Shipping", "Passphrases to rotate"]
+            // Enough to overflow the header on a wide display too.
+            for (index, name) in (names + names.map { $0 + " 2" }).enumerated() {
+                store.createGroup(name: name, color: GroupColor.allCases[index % GroupColor.allCases.count])
+            }
         }
         let watcher = PasteboardWatcher(store: store)
         let panel = PanelController(store: store, watcher: watcher)

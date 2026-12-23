@@ -4,15 +4,15 @@
 
 A small, free, open-source clipboard shelf for macOS. Native Swift and SwiftUI, no third-party dependencies, no account, no subscription.
 
-Copy something, and it stays close. Open the full-width shelf from any app, find an earlier clip, and paste it back where you were working.
+Copy something, and it stays close. Open the shelf from any app, find an earlier clip, and paste it back where you were working.
 
 ## Features
 
 - **Clipboard history** for text, links, images, and files, stored locally on your Mac.
 - **Keeps formatting.** Text copied with bold, links or styles pastes back the same way. ⌥↩ pastes it as plain text.
-- **A full-width overlay** above windows and the Dock, available even with empty history or no text field focused.
-- **Groups** for clips you want to keep. Name them, choose colors, and drag clips into them, or onto **+** to start a new one.
-- **Multi-select paste.** ⌘-click individual clips, ⇧-click a range, or use Select mode. Press Return to paste the selection together, or **Paste One by One** so each ⌘V pastes the next clip.
+- **A floating shelf** along the bottom of the screen, above windows and the Dock, available even with empty history or no text field focused.
+- **Groups** for clips you want to keep. Name them, choose colors, drag clips into them, or onto **+** to start a new one, and arrange them in your own order.
+- **Multi-select paste.** ⌘-click individual clips, ⇧-click a range, or click the Select icon. Press Return to paste the selection together, or **Paste One by One** so each ⌘V pastes the next clip.
 - **Preview** any clip with Space: full text, the whole image, or the file in Quick Look.
 - **Drag clips into other apps.** While you drag, the shelf steps aside so you can reach fields it was covering.
 - **Search text inside images**, read on your Mac with Apple's Vision framework.
@@ -66,12 +66,12 @@ For automatic pasting, enable Pasteds in **System Settings → Privacy & Securit
 | Space | Preview the selected clip (when the search is empty) |
 | ⌘1–9 | Paste one of the first nine visible clips |
 | ⌘F / typing | Search |
-| Tab / ⇧Tab | Cycle content types |
+| Tab / ⇧Tab | Cycle content types (use the filter icon to show several types at once) |
 | ⌘Delete | Delete selected clips everywhere |
 | ⌘, | Open Settings |
-| Esc | Close the preview, clear search, collapse multi-selection, then close |
+| Esc | Close the preview, close the search, leave multi-selection, then close the shelf |
 
-The menu bar shows the shortcut Pasteds successfully registered. Double-click a clip to paste it. The Select button makes multi-selection available without modifier keys. Right-click a clip for Quick Look, Paste as Plain Text, Edit Text…, Transform, Copy Text from Image, and Never Save from <app>.
+The menu bar shows the shortcut Pasteds successfully registered. Double-click a clip to paste it. The icons at the right of the shelf are search, content types, Select and close; point at one to see its name and shortcut. Select makes multi-selection available without modifier keys. While several clips are selected, a row with **Copy**, **One by One** and **Paste** appears under them. Right-click a clip for Quick Look, Paste as Plain Text, Edit Text…, Transform, Copy Text from Image, and Never Save from <app>.
 
 ### Pasting one by one
 
@@ -93,7 +93,9 @@ Mixed selections (text with images or files) become one rich-text document with 
 
 Create a group with **+**. Drag clips onto it, or right-click a selection and choose **Save to Group**. A clip can belong to several groups.
 
-Right-click a group to rename it, change its color, or delete it. Deleting a group leaves its clips in history. Saved clips survive history cleanup and are exempt from the rolling limit of 500 ungrouped clips.
+Drag a group to put it where you want it; the order is yours and never changes by itself. When there are more groups than fit, the first ones stay on the shelf and the rest are behind **N more**, a list with a search field where you can drag groups up onto the shelf. A group opened from that list takes the last place on the shelf while it's open.
+
+Right-click a group to rename it, change its color, move it, or delete it. Deleting a group leaves its clips in history. Saved clips survive history cleanup and are exempt from the rolling limit of 500 ungrouped clips.
 
 ## Privacy
 
@@ -116,6 +118,7 @@ New to the code? Start with these. They explain the app for a person, not just f
 ./scripts/test_settings.sh
 ./scripts/test_pasteboard.sh
 ./scripts/test_keyboard.sh
+./scripts/test_shelf.sh
 ./scripts/test_updates.sh
 ./scripts/test_transforms.sh
 ./scripts/test_ocr.sh
@@ -123,7 +126,7 @@ New to the code? Start with these. They explain the app for a person, not just f
 ./scripts/preview.sh --empty
 ```
 
-Tests use disposable stores, preference suites, and named pasteboards. They cover history migration, group retention, settings persistence, batch paste formats, and native keyboard/menu behavior. Keyboard tests and previews need access to the logged-in macOS display.
+Tests use disposable stores, preference suites, and named pasteboards. They cover history migration, group retention, settings persistence, batch paste formats, the shelf's window and header, and native keyboard/menu behavior. Keyboard and shelf tests and previews need access to the logged-in macOS display.
 
 The preview is a separate app with sample history; it does not monitor the clipboard or use your real history. Regenerate the icon with `./scripts/make_icon.sh`. The artwork is defined by native paths in `scripts/Icon.swift`.
 

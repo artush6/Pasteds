@@ -164,6 +164,15 @@ final class ClipStore: ObservableObject {
         save()
     }
 
+    /// Moves a group to `index` in the user's own order, which is the order of the saved list.
+    func moveGroup(_ group: ClipGroup, to index: Int) {
+        guard let from = groups.firstIndex(where: { $0.id == group.id }) else { return }
+        let target = min(max(index, 0), groups.count - 1)
+        guard from != target else { return }
+        groups.insert(groups.remove(at: from), at: target)
+        save()
+    }
+
     /// Removing a group leaves its contents in clipboard history.
     func deleteGroup(_ group: ClipGroup) {
         groups.removeAll { $0.id == group.id }
@@ -176,6 +185,13 @@ final class ClipStore: ObservableObject {
               !groups[index].clipIDs.contains(clip.id) else { return }
         groups[index].clipIDs.append(clip.id)
         save()
+    }
+
+    /// Adds clips by ID, skipping any that have since been deleted.
+    func add(ids: [UUID], to group: ClipGroup) {
+        for id in ids {
+            if let clip = clips.first(where: { $0.id == id }) { add(clip, to: group) }
+        }
     }
 
     func remove(_ clip: Clip, from group: ClipGroup) {

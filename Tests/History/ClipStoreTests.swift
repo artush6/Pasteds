@@ -12,10 +12,11 @@ struct ClipStoreTests {
         defer { try? FileManager.default.removeItem(at: root) }
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         try migrationAndGroups(at: root.appendingPathComponent("migration"))
+        try groupOrder(at: root.appendingPathComponent("group-order"))
         try retention(at: root.appendingPathComponent("retention"))
         try retentionSettings(at: root.appendingPathComponent("retention-settings"))
         try renamedFolder(at: root.appendingPathComponent("rename"))
-        print("PASS: Pastel→Pasteds folder move, migration, group CRUD, membership persistence, pin retention, clear history, image and formatted-text cleanup, history limit and lifetime, editing")
+        print("PASS: Pastel→Pasteds folder move, migration, group CRUD and order, membership persistence, pin retention, clear history, image and formatted-text cleanup, history limit and lifetime, editing")
     }
 
     /// History kept under the old name moves to "Pasteds" once, and an existing "Pasteds" folder wins.
@@ -95,6 +96,22 @@ struct ClipStoreTests {
         restored.flushPendingWrites()
         let final = ClipStore(baseURL: root)
         try check(final.groups == restored.groups && final.clips == restored.clips, "Removal changes were not persisted")
+    }
+
+    /// The user's own group order survives a relaunch, and out-of-range moves stop at the ends.
+    @MainActor
+    static func groupOrder(at root: URL) throws {
+        let store = ClipStore(baseURL: root)
+        for name in ["A", "B", "C", "D"] { store.createGroup(name: name, color: .blue) }
+        store.moveGroup(store.groups[3], to: 0)
+        try check(store.groups.map(\.name) == ["D", "A", "B", "C"], "A group could not be moved to the front")
+        store.moveGroup(store.groups[0], to: 2)
+        try check(store.groups.map(\.name) == ["A", "B", "D", "C"], "A group could not be moved later")
+        store.moveGroup(store.groups[0], to: 99)
+        store.moveGroup(store.groups[0], to: -5)
+        try check(store.groups.map(\.name) == ["B", "D", "C", "A"], "Moves must stop at the ends")
+        store.flushPendingWrites()
+        try check(ClipStore(baseURL: root).groups.map(\.name) == ["B", "D", "C", "A"], "Group order was not saved")
     }
 
     @MainActor

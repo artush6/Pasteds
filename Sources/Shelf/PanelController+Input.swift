@@ -18,7 +18,8 @@ extension PanelController {
             nonisolated(unsafe) let event = event
             MainActor.assumeIsolated {
                 guard let self else { return }
-                if event.window !== self.panel && !self.ui.isEditing && !self.isTrackingMenu { self.hide() }
+                self.ui.searchContinuesTyping = false
+                if event.window !== self.panel && !self.ui.hasOpenPopover && !self.isTrackingMenu { self.hide() }
             }
             return event
         }
@@ -40,11 +41,22 @@ extension PanelController {
     }
 
     private func handle(_ event: NSEvent) -> NSEvent? {
-        // Naming groups must retain all native editing keys, including Return, Tab and shortcuts.
-        guard !ui.isEditing, !isTrackingMenu, event.window === panel else { return event }
+        // The header's popovers have no Cancel button of their own to take Escape.
+        if event.keyCode == 53, ui.isChoosingKinds || ui.isListingGroups {
+            ui.closePopovers()
+            return nil
+        }
+        // Popovers must retain all native editing keys, including Return, Tab and shortcuts.
+        guard !ui.hasOpenPopover, !isTrackingMenu, event.window === panel else { return event }
         let items = visibleClips
         let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         let isTextEditing = event.window?.firstResponder is NSTextView
+        if ui.searchContinuesTyping, let editor = event.window?.firstResponder as? NSTextView {
+            ui.searchContinuesTyping = false
+            // The field may still be catching up with letters typed before it had the keyboard.
+            if editor.string != ui.query { editor.string = ui.query }
+            editor.moveToEndOfDocument(nil)
+        }
 
         if mods.contains(.command), event.charactersIgnoringModifiers == "," {
             hide(animated: false)
@@ -61,7 +73,7 @@ extension PanelController {
             return nil
         }
         if mods.contains(.command), event.charactersIgnoringModifiers?.lowercased() == "f" {
-            ui.searchFocusRequest = UUID()
+            ui.openSearch()
             return nil
         }
         if mods.contains(.command),
@@ -85,14 +97,15 @@ extension PanelController {
             if !ui.query.isEmpty { break }
             ui.isPreviewing.toggle()
             return nil
-        case 53: // Escape closes the preview, clears search, then dismisses the shelf.
+        case 53: // Escape closes the preview, the search, then Select, and finally the shelf.
             if ui.isPreviewing {
                 ui.isPreviewing = false
-            } else if !ui.query.isEmpty {
-                ui.query = ""
-                ui.resetSelection(in: visibleClips)
-            } else if ui.selectedClips(in: items).count > 1 {
-                ui.select(ui.selection, in: items)
+            } else if ui.isSearchOpen || !ui.query.isEmpty {
+                let hadQuery = !ui.query.isEmpty
+                ui.closeSearch()
+                if hadQuery { ui.resetSelection(in: visibleClips) }
+            } else if ui.isPickingSeveral(in: items) {
+                ui.endMultiSelect(in: items)
             } else { hide() }
             return nil
         case 36, 76: // Return / keypad Enter. ⌥ drops formatting, ⇧ copies without pasting.
@@ -105,10 +118,7 @@ extension PanelController {
             }
             return nil
         case 48: // Tab cycles content kinds; Shift-Tab goes backwards.
-            let all = UIState.filters
-            let index = all.firstIndex(where: { $0 == ui.filter }) ?? 0
-            let step = mods.contains(.shift) ? all.count - 1 : 1
-            ui.filter = all[(index + step) % all.count]
+            ui.cycleKind(backwards: mods.contains(.shift))
             ui.resetSelection(in: visibleClips)
             return nil
         case 123, 124:
@@ -138,7 +148,7 @@ extension PanelController {
            chars.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) && $0.value < 0xF700 }) {
             ui.query += chars
             ui.resetSelection(in: visibleClips)
-            ui.searchFocusRequest = UUID()
+            ui.openSearch(continuingTyping: true)
             return nil
         }
         return event

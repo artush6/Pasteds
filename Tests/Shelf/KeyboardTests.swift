@@ -109,7 +109,7 @@ struct KeyboardTests {
         send(123, left, modifiers: .command)
         precondition(controller.ui.selection == 1 && probe.receivedKeys == 0)
         send(48, "\t")
-        precondition(controller.ui.filter == .text && probe.receivedKeys == 0)
+        precondition(controller.ui.kinds == [.text] && probe.receivedKeys == 0)
         controller.ui.query = "filter"
         send(53, "\u{1b}")
         precondition(controller.ui.query.isEmpty && probe.receivedKeys == 0)
