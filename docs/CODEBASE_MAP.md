@@ -45,6 +45,7 @@ All paths are under `Sources/` unless they start with `Tests/`, `scripts/` or `R
 | App icons and card header colors | `Platform/AppMeta.swift` |
 | Image thumbnails | `Core/History/ThumbnailCache.swift` |
 | Update checks | `Core/Updates/UpdateChecker.swift`, UI in `Settings/UpdateRow.swift` |
+| Anonymous usage and crash reports | `Core/Usage/`, the question in `App/UsagePrompt.swift`, the switch in `Settings/PrivacySettings.swift` |
 | Version number, bundle ID, minimum macOS | `Resources/Info.plist` |
 | Build, install, release | `build.sh`, `scripts/release.sh` |
 | App icon artwork, DMG background | `scripts/Icon.swift`, `scripts/make_icon.sh`, `scripts/DMGBackground.swift` |
@@ -75,6 +76,9 @@ All paths are under `Sources/` unless they start with `Tests/`, `scripts/` or `R
 | `Retention/HistoryRetention.swift` | Applies the limit and lifetime at launch, when they change, and hourly. |
 | `Transforms/TextTransform.swift` | Pure text-in, text-out fixes offered in the clip menu. |
 | `Updates/UpdateChecker.swift` | Reads the latest version from GitHub once a day and compares versions. Never downloads. |
+| `Usage/UsageReporter.swift` | Anonymous reports, off until the person agrees: when to send, what is in an event, and forgetting it all. |
+| `Usage/UsageFeature.swift` | The features that are counted. Add a case here, then call `UsageReporter.shared.used(…)` where the feature starts. |
+| `Usage/CrashReport.swift` | Takes the kind of crash and the function names out of a macOS crash report, and nothing else. |
 
 ### Platform/ — wrappers around macOS
 

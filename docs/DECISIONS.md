@@ -265,3 +265,21 @@ Breaking this silently empties someone's history.
 **Why:** Sorting by most used or most recent makes tabs move by themselves, so nobody can learn where a group is. A fixed order stays predictable however many groups there are.
 
 **Consequence:** The order is simply the order of `groups` in `history.json`, so the file format didn't change (see #10).
+
+## 26. Anonymous usage and crash reports, only for people who agree
+
+*2026-12-29*
+
+**Chosen:** Pasteds asks once whether it may send anonymous reports to PostHog. Changes the "no analytics" promise in the README; #1 (no dependencies) stays.
+
+**Why:** The owner had no way of knowing which features are used, or that Pasteds had crashed on someone's Mac. The code and the README promised no analytics, so it had to be the person's choice.
+
+**What it means:** The question comes on the second launch, when someone has decided to keep the app. Each feature counts once a day, which answers "how many use it" with as little data as possible. The error message of a crash is left out, because it can quote someone's data.
+
+**No PostHog SDK:** It would be a dependency that also records screens and collects more than this. Sending one event is a small web request.
+
+**The key in the code is public.** It can send events, not read them.
+
+**Cost:** Only people who agree are counted, so the numbers are too low and not a fair sample. Crashes arrive one launch late, and names of functions are missing where the build strips them.
+
+**Reconsider if:** almost nobody agrees, or PostHog stops being free at this size.

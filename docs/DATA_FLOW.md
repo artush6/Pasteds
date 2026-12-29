@@ -20,7 +20,7 @@ macOS has no "clipboard changed" notification, so Pasteds checks a counter.
 5. Each clip gets a **hash**: a prefix for the kind (`f:`, `t:`, `i:`) plus the first 12 bytes of a SHA-256 of the content.
 6. `ClipStore.add` (or `bump` for text and images, before any file is written):
    - If a clip with the same hash exists, it's moved to the top with the new date and app. No duplicate is made. Group membership stays.
-   - Otherwise the new clip goes to the top, the history is trimmed (section 9), and it's saved (section 12).
+   - Otherwise the new clip goes to the top, the history is trimmed (section 9), and it's saved (section 13).
 7. Because `ClipStore.clips` changed, the shelf (if open) redraws, and the image-text reader looks for work (section 8).
 
 ## 2. The shelf opens
@@ -118,7 +118,17 @@ This also works through images saved before the feature existed.
 3. If it's newer than the running version, the state becomes `.available`: the menu bar and Settings show it, and the version is remembered so the offer survives a relaunch.
 4. **Download** opens the DMG link in the browser. Pasteds never downloads or installs anything itself.
 
-## 12. Saving and loading history
+## 12. Anonymous reports
+
+Only if the person agreed. All of it is in `Core/Usage/`.
+
+1. On the second launch `UsagePrompt` asks once: **Share** or **Don’t Share**. Until **Share** is chosen, nothing is sent. **Settings → Privacy** changes the answer later.
+2. `UsageReporter.start()` runs at launch and sends `app_used`. Each feature in `UsageFeature` sends `feature_used` (such as `paste` or `open_shelf`). Each goes out at most once a day; one that didn't arrive is tried again the next time it's used.
+3. macOS writes a crash report to `~/Library/Logs/DiagnosticReports` when an app crashes. Five seconds after the next launch, `CrashReport` reads the ones for Pasteds written since the last look, and sends the kind of crash and the names of the functions, as `$exception`.
+4. Every event also carries a random number for this copy of the app, the app's version and the macOS version. Clips, file names, app names and typed text are never sent. The events go to PostHog's servers in the EU, which are set not to keep the IP address.
+5. Choosing not to share deletes the random number and what was remembered.
+
+## 13. Saving and loading history
 
 - **Save:** every change calls `ClipStore.save()`, which copies the current clips and groups and writes them as JSON on a background queue, atomically (a crash mid-write leaves the old file intact).
 - **Load:** at launch `ClipStore.init` reads `history.json`:
@@ -134,7 +144,7 @@ Everything lives in `~/Library/Application Support/Pasteds/`:
 
 | Path | Holds | Written by | Removed by |
 |---|---|---|---|
-| `history.json` | All clips and groups (see section 12) | `ClipStore.save` | Never; it's rewritten |
+| `history.json` | All clips and groups (see section 13) | `ClipStore.save` | Never; it's rewritten |
 | `Images/<uuid>.png` | The full image of each image clip (`Clip.imageName`) | `PasteboardWatcher.capture` | `ClipStore.deleteFiles` |
 | `RichText/<uuid>.rtf` or `.html` | The formatted copy of a text clip (`Clip.richName`) | `PasteboardWatcher.saveRichText` | `ClipStore.deleteFiles`, `ClipStore.updateText` |
 
@@ -159,6 +169,11 @@ Bundle ID `app.pastel.Pastel` (the old name, kept on purpose; see DECISIONS.md).
 | `pasteds.checkForUpdates` | Automatic update checks on/off |
 | `pasteds.lastUpdateCheck` | Date of the last check |
 | `pasteds.latestVersionSeen` | Newest version found on GitHub |
+| `pasteds.sharesUsage` | Share anonymous reports: yes or no. Missing until the person has answered |
+| `pasteds.launchedBefore` | Whether this copy was opened before; the question waits for the second launch |
+| `pasteds.usageID` | The random number sent with reports. Deleted when sharing is turned off |
+| `pasteds.usageLastSent` | The day each feature was last reported |
+| `pasteds.crashesSentUntil` | Date of the last crash report that was sent |
 
 Known exception: `didConfigureLoginItem` (set once Open at Login has been turned on at first launch) is written directly in `AppDelegate.enableLaunchAtLoginOnFirstRun`, not through `PreferenceKeys`. Leave the name as is: renaming it would turn Open at Login back on for everyone who turned it off.
 

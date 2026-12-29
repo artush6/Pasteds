@@ -45,6 +45,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         if !Paster.hasAccessibility { Paster.requestAccessibility() }
         if ProcessInfo.processInfo.arguments.contains("--show") { panel.show() }
+        UsageReporter.shared.start()
+        // After launch has finished: the question waits for an answer.
+        DispatchQueue.main.async { UsagePrompt.askIfNeeded() }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {

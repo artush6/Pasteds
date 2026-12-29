@@ -29,6 +29,7 @@ Run from the repository root.
 | Test shelf keyboard and selection | `./scripts/test_keyboard.sh` (needs the logged-in display) |
 | Test the shelf's window, search, Select and header | `./scripts/test_shelf.sh` (needs the logged-in display) |
 | Test update checks | `./scripts/test_updates.sh` |
+| Test anonymous usage and crash reports | `./scripts/test_usage.sh` |
 | Test text transforms | `./scripts/test_transforms.sh` |
 | Test reading text in images | `./scripts/test_ocr.sh` |
 | Type-check everything (fast) | `swiftc -typecheck -swift-version 5 -target "$(uname -m)-apple-macos26.0" $(find Sources -name '*.swift')` |
@@ -49,6 +50,7 @@ Sources/
     Retention/         HistoryRetention: applies the history limit and lifetime from Settings
     Transforms/        TextTransform: trim, case, JSON, link-tracking removal (pure functions)
     Updates/           UpdateChecker: reads the latest version from GitHub, never installs
+    Usage/             UsageReporter: anonymous usage and crash reports, off until the person agrees
   Platform/            macOS integrations behind small types: HotKey (Carbon), Paster (pasteboard
                        writes incl. formatting, ⌘V keystroke, Accessibility), PasteboardWatcher,
                        PasteKeyMonitor (notices ⌘V in other apps), TextRecognizer (Vision OCR), AppMeta
@@ -78,7 +80,7 @@ docs/                  The project docs (ARCHITECTURE, CODEBASE_MAP, DATA_FLOW, 
 - **Subviews used by one feature** stay in that feature's folder (`Shelf/ClipCard.swift`, `Settings/Controls/…`). Move one to a shared folder only once a second feature uses it.
 - **Look and branding used by several features** (colors, marks, shared styles) go in `Brand/`.
 - **Models, storage, preferences and other rules that don't draw anything** go in `Core/<area>/`. Core must not import SwiftUI. AppKit there is for system types (`NSImage`, `NSAppearance`, `NSWorkspace`), not views.
-- **Anything that talks to macOS or an outside service** (pasteboard, hotkeys, Accessibility, Launch Services, Vision, network) goes behind a small type in `Platform/`. Features call that type and never the raw API. The exceptions are `UpdateChecker`'s one GitHub request and `SMAppService` login-item calls, which already live in their features.
+- **Anything that talks to macOS or an outside service** (pasteboard, hotkeys, Accessibility, Launch Services, Vision, network) goes behind a small type in `Platform/`. Features call that type and never the raw API. The exceptions are `UpdateChecker`'s one GitHub request, `UsageReporter`'s request to PostHog and `SMAppService` login-item calls, which already live in their features.
 - **Core code that needs two Core areas** (like `HistoryRetention`, which reads Preferences and changes History) gets its own `Core/<area>/` folder, because each test script compiles one area alone: History can't import Preferences, and Preferences can't import History.
 - **Tests** go in `Tests/<same folder as the code>/`, with a script `scripts/test_<area>.sh` that compiles only the folders the test needs.
 - `build.sh`, `test_keyboard.sh`, `test_shelf.sh` and `preview.sh` find sources by folder, so new files need no script edits. The last three compile everything except `Sources/App/`.
@@ -99,6 +101,7 @@ docs/                  The project docs (ARCHITECTURE, CODEBASE_MAP, DATA_FLOW, 
 - The app used to be called Pastel. New code says Pasteds everywhere. What still says Pastel is deliberate:
   - The bundle identifier `app.pastel.Pastel`. Changing it would reset preferences, the Accessibility grant and the login item for everyone who updates.
   - The migrations that carry old installs over: the `Pastel` history folder (`ClipStore`), the `pastel.*` preference keys (`PreferenceKeys.migrate`), and quitting or removing `Pastel.app` in `build.sh`.
+- Reports (`UsageReporter`) never contain clips, file names, app names or typed text. Count a feature with a case in `UsageFeature`; don't add free text to an event.
 - Every UserDefaults key lives in `PreferenceKeys` with the `pasteds.` prefix. Renaming a key means adding a migration, because stored keys hold people's preferences.
 - Formatted text is stored as the original RTF or HTML file in `RichText/`, named by `Clip.richName`. Deleting or editing a clip must remove that file (`ClipStore.deleteFiles`).
 - `Resources/Info.plist` must stay at that path. Installed copies check for updates by reading `…/main/Resources/Info.plist` on GitHub (`UpdateChecker.manifestURL`).

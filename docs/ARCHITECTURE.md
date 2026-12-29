@@ -105,6 +105,7 @@ Almost everything is `@MainActor`: the store, settings, controllers and views al
 - `ClipStore.save()` encodes and writes `history.json` on a private serial queue (`pasteds.io`), so typing in the shelf never waits on the disk. `flushPendingWrites()` waits for it at quit and in tests.
 - `TextRecognizer` runs Vision OCR in an async task; the result comes back to the main actor.
 - `UpdateChecker` makes its network request with `async/await`.
+- `UsageReporter` sends with `async/await` too, and reads crash reports in a background task.
 - `ThumbnailCache` is an `NSCache` that is safe to touch from any thread.
 
 Timers that must keep running during menus and drags are added in `.common` run-loop mode.

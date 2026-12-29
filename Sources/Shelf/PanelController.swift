@@ -93,12 +93,21 @@ final class PanelController: NSObject, NSWindowDelegate {
 
         let actions = ShelfActions(
             paste: { [weak self] clips, plain in self?.paste(clips, plainText: plain) },
-            copy: { [weak self] clips, plain in self?.copyOnly(clips, plainText: plain) },
+            copy: { [weak self] clips, plain in
+                UsageReporter.shared.used(.copy)
+                self?.copyOnly(clips, plainText: plain)
+            },
             delete: { [weak self] clips in clips.forEach { self?.delete($0) } },
             close: { [weak self] in self?.hide() },
-            drag: { [weak self] clips in self?.beginDrag(clips) ?? NSItemProvider() },
+            drag: { [weak self] clips in
+                UsageReporter.shared.used(.drag)
+                return self?.beginDrag(clips) ?? NSItemProvider()
+            },
             preview: { [weak self] clip in self?.showPreview(of: clip) },
-            edit: { [weak self] clip in self?.ui.editingClipID = clip.id },
+            edit: { [weak self] clip in
+                UsageReporter.shared.used(.edit)
+                self?.ui.editingClipID = clip.id
+            },
             copyText: { [weak self] text in self?.copyText(text) },
             pasteOneByOne: { [weak self] clips in self?.pasteOneByOne(clips) }
         )
@@ -151,6 +160,7 @@ final class PanelController: NSObject, NSWindowDelegate {
             }
         }
         installMonitors()
+        UsageReporter.shared.used(.openShelf)
     }
 
     func hide(animated: Bool = true) {
@@ -246,12 +256,14 @@ final class PanelController: NSObject, NSWindowDelegate {
         }
         paste([first])
         stack.start(after: first, then: Array(clips.dropFirst()))
+        UsageReporter.shared.used(.pasteOneByOne)
     }
 
     func paste(_ clips: [Clip], plainText: Bool = false) {
         stack.stop()
         let target = destination
         guard copyOnly(clips, plainText: plainText) else { return }
+        UsageReporter.shared.used(plainText ? .pastePlain : clips.count > 1 ? .pasteSeveral : .paste)
         hide(animated: false)
         guard Paster.hasAccessibility else {
             Paster.requestAccessibility()
@@ -295,6 +307,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     func showPreview(of clip: Clip) {
         if let index = visibleClips.firstIndex(where: { $0.id == clip.id }) { ui.select(index, in: visibleClips) }
         ui.isPreviewing = true
+        UsageReporter.shared.used(.preview)
     }
 
     func delete(_ clip: Clip) {

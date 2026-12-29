@@ -1,12 +1,18 @@
 import SwiftUI
 
-/// Apps whose copies Pasteds never saves.
+/// Apps whose copies Pasteds never saves, and whether it may share anonymous reports.
 struct PrivacySettings: View {
     @ObservedObject var settings: AppSettings
+    @ObservedObject var usage = UsageReporter.shared
     var onAddApp: () -> Void
 
     var body: some View {
         SettingsSection("04 — Privacy") {
+            SettingRow("Share anonymous reports", detail: "Features used and crashes. Never your clips.") {
+                Toggle("Share anonymous usage and crash reports", isOn: Binding(get: { usage.isOn }, set: usage.setSharing))
+                    .toggleStyle(SettingsSwitch())
+            }
+            Hairline()
             SettingRow("Ignored apps", detail: "Copies made in these apps are never saved.") {
                 Button("Add App…", action: onAddApp).buttonStyle(SettingsButtonStyle())
             }
