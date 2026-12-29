@@ -9,7 +9,8 @@ enum UsagePrompt {
         let alert = NSAlert()
         alert.messageText = "Help improve Pasteds?"
         alert.informativeText = """
-        Pasteds can send anonymous reports: which features you use and, if it crashes, where in its code. \
+        Pasteds can send anonymous reports: which features you use on which day, your versions of Pasteds and macOS, \
+        and where in its code it crashed. Each copy has its own random number. \
         Never your clips or anything you type. You can change this in Settings.
         """
         alert.addButton(withTitle: "Share")

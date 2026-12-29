@@ -124,7 +124,8 @@ Only if the person agreed. All of it is in `Core/Usage/`.
 
 1. On the second launch `UsagePrompt` asks once: **Share** or **Don’t Share**. Until **Share** is chosen, nothing is sent. **Settings → Privacy** changes the answer later.
 2. `UsageReporter.start()` runs at launch and sends `app_used`. Each feature in `UsageFeature` sends `feature_used` (such as `paste` or `open_shelf`). Each goes out at most once a day; one that didn't arrive is tried again the next time it's used.
-3. macOS writes a crash report to `~/Library/Logs/DiagnosticReports` when an app crashes. Five seconds after the next launch, `CrashReport` reads the ones for Pasteds written since the last look, and sends the kind of crash and the names of the functions, as `$exception`.
+3. macOS writes a crash report to `~/Library/Logs/DiagnosticReports` when an app crashes. Five seconds after the next launch, `CrashReport` picks the crashes of Pasteds that happened since the last look (by the time in the report, not the file's date), and sends the kind of crash and the names of the functions, as `$exception`. Libraries that come from neither Apple nor Pasteds are sent as "other library".
+4. Turning sharing off stops everything that hasn't left yet, also in another open copy of Pasteds. A report already on its way can't be called back.
 4. Every event also carries a random number for this copy of the app, the app's version and the macOS version. Clips, file names, app names and typed text are never sent. The events go to PostHog's servers in the EU, which are set not to keep the IP address.
 5. Choosing not to share deletes the random number and what was remembered.
 
@@ -173,7 +174,7 @@ Bundle ID `app.pastel.Pastel` (the old name, kept on purpose; see DECISIONS.md).
 | `pasteds.launchedBefore` | Whether this copy was opened before; the question waits for the second launch |
 | `pasteds.usageID` | The random number sent with reports. Deleted when sharing is turned off |
 | `pasteds.usageLastSent` | The day each feature was last reported |
-| `pasteds.crashesSentUntil` | Date of the last crash report that was sent |
+| `pasteds.crashesSentUntil` | When the last crash that was sent happened |
 
 Known exception: `didConfigureLoginItem` (set once Open at Login has been turned on at first launch) is written directly in `AppDelegate.enableLaunchAtLoginOnFirstRun`, not through `PreferenceKeys`. Leave the name as is: renaming it would turn Open at Login back on for everyone who turned it off.
 

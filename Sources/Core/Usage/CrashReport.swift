@@ -2,7 +2,8 @@ import Foundation
 
 /// The part of a macOS crash report that is safe to share: the kind of crash and the functions it happened in.
 /// macOS writes a report for every app that crashes. It also holds folder names, computer identifiers and pieces
-/// of memory, so everything else in it is left alone.
+/// of memory, so everything else in it is left alone. Libraries that come from neither Apple nor this app stay unnamed,
+/// because their names could say something about the person.
 struct CrashReport: Equatable, Sendable {
     struct Frame: Equatable, Sendable {
         let library: String
@@ -15,23 +16,29 @@ struct CrashReport: Equatable, Sendable {
     let kind: String
     let signal: String
     let appVersion: String
+    /// When it crashed. The file's own date can be later, for example when it was copied.
     let date: Date
     /// The function that crashed comes first, then the one that called it, and so on.
     let frames: [Frame]
 
     private static let longestStack = 60
+    private static let unnamed = "other library"
 
-    /// Nil when the file isn't a crash of the app with this bundle identifier.
-    init?(_ report: Data, bundleID: String, date: Date) {
+    /// Nil when the file isn't a real crash of the app with this bundle identifier, or doesn't say when it happened.
+    init?(_ report: Data, bundleID: String) {
         // The file is two JSON values: one line about the app, then the report itself.
         guard let lineEnd = report.firstIndex(of: UInt8(ascii: "\n")),
-              let header = Self.json(report[..<lineEnd]), let body = Self.json(report[report.index(after: lineEnd)...]),
+              // The first line says whose crash it is. Other apps' reports aren't read any further.
+              let header = Self.json(report[..<lineEnd]),
               header["bundleID"] as? String == bundleID, header["bug_type"] as? String == "309",
+              let body = Self.json(report[report.index(after: lineEnd)...]),
+              body["isNonFatal"] as? Bool != true, body["isSimulated"] as? Bool != true,
+              let date = (body["captureTime"] as? String).flatMap(Self.time),
               let exception = body["exception"] as? [String: Any],
               let threads = body["threads"] as? [[String: Any]],
               let crashed = body["faultingThread"] as? Int, threads.indices.contains(crashed) else { return nil }
-        let libraries = (body["usedImages"] as? [[String: Any]] ?? []).map { $0["name"] as? String ?? "?" }
-        let ownName = header["app_name"] as? String
+        let ownName = header["app_name"] as? String ?? ""
+        let libraries = (body["usedImages"] as? [[String: Any]] ?? []).map { Self.name(of: $0, ownName: ownName) }
 
         kind = exception["type"] as? String ?? "Crash"
         signal = exception["signal"] as? String ?? ""
@@ -39,25 +46,43 @@ struct CrashReport: Equatable, Sendable {
         self.date = date
         frames = (threads[crashed]["frames"] as? [[String: Any]] ?? []).prefix(Self.longestStack).map { frame in
             let index = frame["imageIndex"] as? Int ?? -1
-            let library = libraries.indices.contains(index) ? libraries[index] : "?"
+            let library = libraries.indices.contains(index) ? libraries[index] : Self.unnamed
+            guard library != Self.unnamed else { return Frame(library: library, function: library, isOwnCode: false) }
             let offset = frame["imageOffset"] as? Int ?? 0
             return Frame(library: library, function: frame["symbol"] as? String ?? "\(library) + \(offset)",
                          isOwnCode: library == ownName)
         }
     }
 
+    /// The library's name if it's part of macOS or of this app.
+    private static func name(of image: [String: Any], ownName: String) -> String {
+        guard let name = image["name"] as? String, let path = image["path"] as? String else { return unnamed }
+        let isKnown = name == ownName || path.contains("/\(ownName).app/Contents/")
+            || path.hasPrefix("/System/") || path.hasPrefix("/usr/lib/")
+        return isKnown ? name : unnamed
+    }
+
+    /// Reads a time as crash reports write it, like `2026-12-29 09:41:00.1234 +0100`.
+    private static func time(_ text: String) -> Date? {
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.dateFormat = "yyyy-MM-dd HH:mm:ss.SSSS Z"
+        return format.date(from: text)
+    }
+
     private static func json(_ data: Data) -> [String: Any]? {
         (try? JSONSerialization.jsonObject(with: Data(data))) as? [String: Any]
     }
 
-    /// Reports written after `date`, oldest first.
+    /// Crashes that happened after `date`, oldest first.
     static func all(after date: Date, bundleID: String, in folder: URL) -> [CrashReport] {
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
         return files.compactMap { file in
             guard file.pathExtension == "ips",
                   let written = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
-                  written > date, let data = try? Data(contentsOf: file) else { return nil }
-            return CrashReport(data, bundleID: bundleID, date: written)
+                  written > date, let data = try? Data(contentsOf: file, options: .mappedIfSafe),
+                  let crash = CrashReport(data, bundleID: bundleID), crash.date > date else { return nil }
+            return crash
         }
         .sorted { $0.date < $1.date }
     }

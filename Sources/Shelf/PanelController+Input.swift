@@ -96,6 +96,7 @@ extension PanelController {
         case 49: // Space previews the selected clip, unless it is being typed into a search.
             if !ui.query.isEmpty { break }
             ui.isPreviewing.toggle()
+            if ui.isPreviewing, !ui.selectedClips(in: items).isEmpty { UsageReporter.shared.used(.preview) }
             return nil
         case 53: // Escape closes the preview, the search, then Select, and finally the shelf.
             if ui.isPreviewing {
@@ -112,7 +113,10 @@ extension PanelController {
             let selected = ui.selectedClips(in: items)
             let plain = mods.contains(.option)
             if mods.contains(.shift) {
-                if copyOnly(selected, plainText: plain) { hide() }
+                if copyOnly(selected, plainText: plain) {
+                    UsageReporter.shared.used(.copy)
+                    hide()
+                }
             } else {
                 paste(selected, plainText: plain)
             }
