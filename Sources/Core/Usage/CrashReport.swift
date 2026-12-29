@@ -74,17 +74,19 @@ struct CrashReport: Equatable, Sendable {
         (try? JSONSerialization.jsonObject(with: Data(data))) as? [String: Any]
     }
 
-    /// Crashes that happened after `date`, oldest first.
-    static func all(after date: Date, bundleID: String, in folder: URL) -> [CrashReport] {
+    /// Crashes that happened since `date`, from files written after `lastFile`, oldest file first. The two are kept
+    /// apart because macOS can write down an earlier crash later.
+    static func all(since date: Date, writtenAfter lastFile: Date, bundleID: String,
+                    in folder: URL) -> [(report: CrashReport, written: Date)] {
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
         return files.compactMap { file in
             guard file.pathExtension == "ips",
                   let written = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
-                  written > date, let data = try? Data(contentsOf: file, options: .mappedIfSafe),
-                  let crash = CrashReport(data, bundleID: bundleID), crash.date > date else { return nil }
-            return crash
+                  written > lastFile, let data = try? Data(contentsOf: file, options: .mappedIfSafe),
+                  let report = CrashReport(data, bundleID: bundleID), report.date > date else { return nil }
+            return (report, written)
         }
-        .sorted { $0.date < $1.date }
+        .sorted { $0.written < $1.written }
     }
 
     /// The crash as PostHog's error tracking reads it.

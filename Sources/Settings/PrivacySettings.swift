@@ -8,7 +8,7 @@ struct PrivacySettings: View {
 
     var body: some View {
         SettingsSection("04 — Privacy") {
-            SettingRow("Share anonymous reports", detail: "Features used and crashes. Never your clips.") {
+            SettingRow("Share anonymous reports", detail: "Features used, crashes and a random number. Never your clips.") {
                 Toggle("Share anonymous usage and crash reports", isOn: Binding(get: { usage.isOn }, set: usage.setSharing))
                     .toggleStyle(SettingsSwitch())
             }

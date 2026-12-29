@@ -133,5 +133,26 @@ struct UsageTests {
         await third.sendNewCrashes()
         await settle()
         precondition((defaults.object(forKey: "pasteds.crashesSentUntil") as! Date) < Date(timeIntervalSinceNow: 30), "an old answer changes nothing")
+
+        // The same from another open copy: what it still had waiting is dropped, and it can count again.
+        let copy = open()
+        var before = sent.count
+        copy.used(.preview)
+        third.setSharing(false)
+        third.setSharing(true)
+        await settle()
+        copy.used(.preview)
+        await settle()
+        precondition(sent[before...].allSatisfy { $0["distinct_id"] as? String == defaults.string(forKey: "pasteds.usageID") }, "only the new number")
+        precondition(names()[before...].filter { $0 == "preview" }.count == 1, "counted once, under the new answer")
+
+        // An earlier crash that macOS wrote down later is still sent.
+        await third.sendNewCrashes()
+        before = sent.count
+        let late = folder.appending(path: "Demo-late.ips")
+        try! crash(at: Date(timeIntervalSinceNow: 30)).write(to: late)
+        try! FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: 180)], ofItemAtPath: late.path)
+        await third.sendNewCrashes()
+        precondition(sent.count == before + 1, "a late file isn't skipped")
     }
 }

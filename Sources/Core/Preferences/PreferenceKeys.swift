@@ -14,6 +14,7 @@ enum PreferenceKeys {
     static let clearOnQuit = "pasteds.clearOnQuit"
     static let shortcut = "pasteds.shortcut"
     static let sharesUsage = "pasteds.sharesUsage"
+    static let sharesUsageSince = "pasteds.sharesUsageSince"
     static let launchedBefore = "pasteds.launchedBefore"
     static let usageID = "pasteds.usageID"
     static let usageLastSent = "pasteds.usageLastSent"
